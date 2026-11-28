@@ -1,0 +1,179 @@
+import { FormEvent, useEffect, useState } from 'react';
+import { X } from 'lucide-react';
+import {
+  CategoryItem,
+  NORMALIZED_TAGS,
+  NormalizedTag,
+  TAG_EMOJI,
+} from '../types';
+
+interface CategoryFormModalProps {
+  isOpen: boolean;
+  bankTitle: string;
+  editingCategory: CategoryItem | null;
+  onSave: (data: { rawName: string; percent: number; tag: NormalizedTag }) => void;
+  onClose: () => void;
+}
+
+export function CategoryFormModal({
+  isOpen,
+  bankTitle,
+  editingCategory,
+  onSave,
+  onClose,
+}: CategoryFormModalProps) {
+  const [rawName, setRawName] = useState('');
+  const [percent, setPercent] = useState('5');
+  const [tag, setTag] = useState<NormalizedTag>('Супермаркеты');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (editingCategory) {
+      setRawName(editingCategory.rawName);
+      setPercent(String(editingCategory.percent));
+      setTag(editingCategory.tag);
+    } else {
+      setRawName('');
+      setPercent('5');
+      setTag('Супермаркеты');
+    }
+    setError('');
+  }, [isOpen, editingCategory]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = rawName.trim();
+    if (!trimmed) {
+      setError('Введите название категории');
+      return;
+    }
+    const normalizedPercent = Number(percent.replace(',', '.'));
+    if (!Number.isFinite(normalizedPercent) || normalizedPercent <= 0 || normalizedPercent > 100) {
+      setError('Укажите корректный процент (больше 0 и до 100)');
+      return;
+    }
+
+    onSave({
+      rawName: trimmed,
+      percent: Math.round(normalizedPercent * 100) / 100,
+      tag,
+    });
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl ring-1 ring-slate-200"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+      >
+        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">
+              {editingCategory ? 'Редактировать категорию' : 'Новая категория'}
+            </h2>
+            <p className="text-xs text-slate-500">{bankTitle}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+            aria-label="Закрыть"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          <div>
+            <label
+              htmlFor="cat-name"
+              className="mb-1.5 block text-sm font-medium text-slate-700"
+            >
+              Название категории
+            </label>
+            <input
+              id="cat-name"
+              type="text"
+              value={rawName}
+              onChange={(e) => setRawName(e.target.value)}
+              placeholder="Например: Аптеки или Супермаркеты"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-hidden transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+              autoFocus
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <label
+                htmlFor="cat-percent"
+                className="mb-1.5 block text-sm font-medium text-slate-700"
+              >
+                Процент (%)
+              </label>
+              <input
+                id="cat-percent"
+                type="text"
+                inputMode="decimal"
+                value={percent}
+                onChange={(e) => setPercent(e.target.value)}
+                placeholder="5"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 tabular-nums outline-hidden transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label
+                htmlFor="cat-tag"
+                className="mb-1.5 block text-sm font-medium text-slate-700"
+              >
+                Нормализованный тег
+              </label>
+              <select
+                id="cat-tag"
+                value={tag}
+                onChange={(e) => setTag(e.target.value as NormalizedTag)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-hidden transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+              >
+                {NORMALIZED_TAGS.map((t) => (
+                  <option key={t} value={t}>
+                    {TAG_EMOJI[t]} {t}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {error && (
+            <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600">
+              {error}
+            </p>
+          )}
+
+          <div className="flex justify-end gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            >
+              Отмена
+            </button>
+            <button
+              type="submit"
+              className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800"
+            >
+              {editingCategory ? 'Сохранить' : 'Добавить'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

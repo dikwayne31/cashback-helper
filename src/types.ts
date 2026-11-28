@@ -1,0 +1,89 @@
+export type Owner = 'Дима' | 'Аня';
+
+export const OWNERS: Owner[] = ['Дима', 'Аня'];
+
+export const NORMALIZED_TAGS = [
+  'На всё',
+  'Супермаркеты',
+  'Аптеки',
+  'Кафе и фастфуд',
+  'Такси',
+  'Транспорт и ЖД',
+  'Одежда и обувь',
+  'Дети',
+  'Дом и ремонт',
+  'Красота',
+  'Книги',
+  'Развлечения и культура',
+  'Спорт',
+  'Животные',
+  'Путешествия и отели',
+  'Авто и АЗС',
+  'Доставка и бренды',
+  'Другое',
+] as const;
+
+export type NormalizedTag = (typeof NORMALIZED_TAGS)[number];
+
+export const NAME_ONLY_OVERLAP_TAGS = new Set<NormalizedTag>([
+  'Доставка и бренды',
+  'Другое',
+]);
+
+export const TAG_EMOJI: Record<NormalizedTag, string> = {
+  'На всё': '💳',
+  'Супермаркеты': '🛒',
+  'Аптеки': '💊',
+  'Кафе и фастфуд': '🍔',
+  'Такси': '🚕',
+  'Транспорт и ЖД': '🚆',
+  'Одежда и обувь': '👕',
+  'Дети': '🧸',
+  'Дом и ремонт': '🏠',
+  'Красота': '💄',
+  'Книги': '📚',
+  'Развлечения и культура': '🎭',
+  'Спорт': '⚽',
+  'Животные': '🐾',
+  'Путешествия и отели': '✈️',
+  'Авто и АЗС': '⛽',
+  'Доставка и бренды': '📦',
+  'Другое': '🏷️',
+};
+
+export interface CategoryItem {
+  id: string;
+  rawName: string;
+  percent: number;
+  tag: NormalizedTag;
+  selected: boolean;
+}
+
+export interface Bank {
+  id: string;
+  name: string;
+  owner: Owner;
+  limit: number;
+  note: string;
+  categories: CategoryItem[];
+}
+
+export interface AppSettings {
+  geminiApiKey: string;
+  geminiModel: string;
+  supabaseUrl: string;
+  supabaseAnonKey: string;
+  settingsVersion?: number;
+}
+
+export const GEMINI_MODEL_PRESETS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.8-flash',
+  'gemini-3.6-flash',
+] as const;
+
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+
+export type SyncStatus = 'unconfigured' | 'syncing' | 'synced' | 'offline';
+
+export type ActiveTab = 'selection' | 'cheatsheet';
