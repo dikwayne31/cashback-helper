@@ -1,0 +1,291 @@
+import {
+  BUILTIN_MERCHANTS,
+  BuiltinMerchant,
+  MCC_CODES,
+} from '../data/mccDatabase';
+import { Bank, CustomMerchant, NormalizedTag, Owner } from '../types';
+
+export interface MccDescription {
+  code: string;
+  name: string;
+  warning?: string;
+}
+
+export interface MerchantLookupResult {
+  id: string;
+  source: 'custom' | 'builtin' | 'mcc';
+  name: string;
+  aliases?: string[];
+  mccs: string[];
+  mccDescriptions: MccDescription[];
+  tag: NormalizedTag;
+  warning?: string;
+  customMerchant?: CustomMerchant;
+}
+
+export interface PaymentCardRecommendation {
+  categoryId: string;
+  bankId: string;
+  owner: Owner;
+  bankName: string;
+  rawName: string;
+  percent: number;
+  condition?: string;
+  bankNote: string;
+  matchType: 'brand' | 'tag' | 'all';
+}
+
+export function normalizeSearchText(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/[«»"'`.,/\\()\-–—:]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function buildMccDescriptions(mccs: string[]): MccDescription[] {
+  return mccs.map((code) => {
+    const info = MCC_CODES[code];
+    return {
+      code,
+      name: info?.name ?? 'Код торговой точки',
+      warning: info?.warning,
+    };
+  });
+}
+
+function combineWarnings(
+  explicitWarning: string | undefined,
+  mccDescriptions: MccDescription[]
+): string | undefined {
+  if (explicitWarning?.trim()) {
+    return explicitWarning.trim();
+  }
+  const mccWarning = mccDescriptions.find((d) => d.warning)?.warning;
+  return mccWarning;
+}
+
+function scoreMatch(queryNorm: string, candidates: string[]): number {
+  let bestScore = 0;
+  for (const raw of candidates) {
+    const norm = normalizeSearchText(raw);
+    if (!norm) continue;
+    if (norm === queryNorm) {
+      bestScore = Math.max(bestScore, 100);
+    } else if (norm.startsWith(queryNorm)) {
+      bestScore = Math.max(bestScore, 80);
+    } else if (norm.includes(queryNorm)) {
+      bestScore = Math.max(bestScore, 60);
+    } else if (queryNorm.length >= 4 && queryNorm.includes(norm)) {
+      bestScore = Math.max(bestScore, 40);
+    }
+  }
+  return bestScore;
+}
+
+export function searchMerchantsAndMcc(
+  query: string,
+  customMerchants: CustomMerchant[]
+): MerchantLookupResult[] {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+
+  const normQuery = normalizeSearchText(trimmed);
+  const digitsOnly = trimmed.replace(/\s+/g, '');
+  const isMccQuery = /^\d{4}$/.test(digitsOnly);
+  const isPartialDigits = /^\d{2,4}$/.test(digitsOnly);
+
+  const customResults: Array<{ score: number; result: MerchantLookupResult }> = [];
+  for (const cm of customMerchants) {
+    const mccClean = cm.mcc.trim();
+    const matchesMcc =
+      (isMccQuery && mccClean === digitsOnly) ||
+      (isPartialDigits && mccClean.includes(digitsOnly));
+    const nameScore = scoreMatch(normQuery, [cm.name]);
+    if (!matchesMcc && nameScore === 0) continue;
+
+    const mccs = [mccClean];
+    const mccDescriptions = buildMccDescriptions(mccs);
+    customResults.push({
+      score: matchesMcc ? 110 : nameScore + 20,
+      result: {
+        id: `custom-${cm.id}`,
+        source: 'custom',
+        name: cm.name,
+        mccs,
+        mccDescriptions,
+        tag: cm.tag,
+        warning: cm.note?.trim() || mccDescriptions[0]?.warning,
+        customMerchant: cm,
+      },
+    });
+  }
+  customResults.sort((a, b) => b.score - a.score);
+
+  const builtinResults: Array<{ score: number; result: MerchantLookupResult }> = [];
+  for (const bm of BUILTIN_MERCHANTS) {
+    const matchesMcc =
+      (isMccQuery && bm.mccs.includes(digitsOnly)) ||
+      (isPartialDigits && bm.mccs.some((code) => code.includes(digitsOnly)));
+    const nameScore = scoreMatch(normQuery, [bm.name, ...(bm.aliases ?? [])]);
+    if (!matchesMcc && nameScore === 0) continue;
+
+    const mccDescriptions = buildMccDescriptions(bm.mccs);
+    builtinResults.push({
+      score: matchesMcc ? (bm.mccs[0] === digitsOnly ? 95 : 85) : nameScore,
+      result: {
+        id: `builtin-${bm.id}`,
+        source: 'builtin',
+        name: bm.name,
+        aliases: bm.aliases,
+        mccs: bm.mccs,
+        mccDescriptions,
+        tag: bm.tag,
+        warning: combineWarnings(bm.warning, mccDescriptions),
+      },
+    });
+  }
+  builtinResults.sort((a, b) => b.score - a.score);
+
+  const results: MerchantLookupResult[] = [
+    ...customResults.map((r) => r.result),
+    ...builtinResults.slice(0, 6).map((r) => r.result),
+  ];
+
+  // Если искали конкретный 4-значный MCC, добавим карточку самого MCC из справочника
+  if (isMccQuery && MCC_CODES[digitsOnly]) {
+    const info = MCC_CODES[digitsOnly];
+    const relatedStores = BUILTIN_MERCHANTS.filter((m: BuiltinMerchant) =>
+      m.mccs.includes(digitsOnly)
+    )
+      .slice(0, 5)
+      .map((m) => m.name);
+
+    results.unshift({
+      id: `mcc-${info.code}`,
+      source: 'mcc',
+      name:
+        relatedStores.length > 0
+          ? `MCC ${info.code} — ${info.name} (${relatedStores.join(', ')})`
+          : `MCC ${info.code} — ${info.name}`,
+      mccs: [info.code],
+      mccDescriptions: [
+        { code: info.code, name: info.name, warning: info.warning },
+      ],
+      tag: info.tag,
+      warning: info.warning,
+    });
+  }
+
+  return results;
+}
+
+export function findBestPaymentCards(
+  params: {
+    merchantName?: string;
+    aliases?: string[];
+    tag: NormalizedTag;
+  },
+  banks: Bank[]
+): {
+  recommendations: PaymentCardRecommendation[];
+  isFallbackAll: boolean;
+} {
+  const { merchantName = '', aliases = [], tag } = params;
+
+  const merchantTokens = [merchantName, ...aliases]
+    .map(normalizeSearchText)
+    .filter((t) => t.length >= 3);
+
+  const brandMatches: PaymentCardRecommendation[] = [];
+  const tagMatches: PaymentCardRecommendation[] = [];
+  const allMatches: PaymentCardRecommendation[] = [];
+  const matchedIds = new Set<string>();
+
+  for (const bank of banks) {
+    for (const cat of bank.categories) {
+      if (!cat.selected) continue;
+
+      const catNorm = normalizeSearchText(cat.rawName);
+      const isDirectBrandMatch = merchantTokens.some(
+        (token) =>
+          catNorm.length >= 3 &&
+          (catNorm.includes(token) || token.includes(catNorm))
+      );
+
+      if (isDirectBrandMatch) {
+        matchedIds.add(cat.id);
+        brandMatches.push({
+          categoryId: cat.id,
+          bankId: bank.id,
+          owner: bank.owner,
+          bankName: bank.name,
+          rawName: cat.rawName,
+          percent: cat.percent,
+          condition: cat.condition,
+          bankNote: bank.note,
+          matchType: 'brand',
+        });
+      }
+    }
+  }
+
+  for (const bank of banks) {
+    for (const cat of bank.categories) {
+      if (!cat.selected || matchedIds.has(cat.id)) continue;
+
+      if (cat.tag === tag && tag !== 'На всё') {
+        matchedIds.add(cat.id);
+        tagMatches.push({
+          categoryId: cat.id,
+          bankId: bank.id,
+          owner: bank.owner,
+          bankName: bank.name,
+          rawName: cat.rawName,
+          percent: cat.percent,
+          condition: cat.condition,
+          bankNote: bank.note,
+          matchType: 'tag',
+        });
+      } else if (cat.tag === 'На всё') {
+        allMatches.push({
+          categoryId: cat.id,
+          bankId: bank.id,
+          owner: bank.owner,
+          bankName: bank.name,
+          rawName: cat.rawName,
+          percent: cat.percent,
+          condition: cat.condition,
+          bankNote: bank.note,
+          matchType: 'all',
+        });
+      }
+    }
+  }
+
+  const byPercentDesc = (
+    a: PaymentCardRecommendation,
+    b: PaymentCardRecommendation
+  ) => b.percent - a.percent;
+
+  brandMatches.sort(byPercentDesc);
+  tagMatches.sort(byPercentDesc);
+  allMatches.sort(byPercentDesc);
+
+  const directAndTag = [...brandMatches, ...tagMatches].sort(byPercentDesc);
+  if (directAndTag.length > 0) {
+    return { recommendations: directAndTag, isFallbackAll: false };
+  }
+
+  return { recommendations: allMatches, isFallbackAll: true };
+}
+
+export function getMccCodesUrl(mccs: string[]): string {
+  const exact = mccs.find((code) => /^\d{4}$/.test(code.trim()));
+  if (exact) {
+    return `https://mcc-codes.ru/code/${exact.trim()}`;
+  }
+  return 'https://mcc-codes.ru/search';
+}

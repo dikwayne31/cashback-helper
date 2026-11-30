@@ -1,14 +1,23 @@
 import { DEFAULT_GEMINI_MODEL, NORMALIZED_TAGS, NormalizedTag } from '../types';
 import { compressImageToJpegBase64 } from '../utils/imageCompression';
 import { normalizeName } from '../utils/overlap';
+import { migrateLegacyTag } from '../utils/storage';
 
 export const GEMINI_PROMPT =
-  'На этих изображениях скриншоты выбора категорий кэшбэка одного банка (возможно, это прокрутка одного длинного экрана с перекрытием). Извлеки все категории и проценты, объедини их в единый список и УДАЛИ ДУБЛИКАТЫ. Для каждой категории подбери один нормализованный тег из списка: [На всё, Супермаркеты, Аптеки, Кафе и фастфуд, Такси, Транспорт и ЖД, Одежда и обувь, Дети, Дом и ремонт, Красота, Книги, Развлечения и культура, Спорт, Животные, Путешествия и отели, Авто и АЗС, Доставка и бренды, Другое]. ВАЖНОЕ ПРАВИЛО ПО ТЕГАМ: конкретные магазины, сервисы, клиники и доставки (например, «Дикси Доставка», «Перекрёсток Доставка», «Магнит», «ВкусВилл», «Tasty Coffee», «МЕДСИ» и любые другие конкретные бренды) должны получать тег «Доставка и бренды». Теги «Супермаркеты», «Аптеки» и остальные общие теги ставь ТОЛЬКО общим категориям без привязки к одному бренду. Верни строго JSON-массив объектов: [{"rawName": "string", "percent": number, "tag": "string"}].';
+  'На этих изображениях скриншоты выбора категорий кэшбэка одного банка (возможно, это прокрутка одного длинного экрана с перекрытием). Извлеки все категории и проценты, объедини их в единый список и УДАЛИ ДУБЛИКАТЫ. Для каждой категории подбери один нормализованный тег из списка: [На всё, Супермаркеты, Аптеки, Кафе и фастфуд, Такси, Транспорт и ЖД, Одежда и обувь, Дети, Дом и ремонт, Красота, Книги, Развлечения, Искусство и музеи, Спорт, Животные, Путешествия и отели, Авто и АЗС, Доставка и бренды, Другое]. РАЗДЕЛЕНИЕ ТЕГОВ РАЗВЛЕЧЕНИЙ И ИСКУССТВА: «Развлечения» ставь для кино, парков развлечений, аквапарков, боулинга, концертов, билетов (MCC 7829, 7832, 7922, 7929, 7932–7933, 7996, 7998–7999); «Искусство и музеи» ставь для выставок, музеев, галерей, антиквариата, товаров для творчества (MCC 5932, 5937, 5970–5973, 7991). ВАЖНОЕ ПРАВИЛО ПО ТЕГАМ: конкретные магазины, сервисы, клиники и доставки (например, «Дикси Доставка», «Перекрёсток Доставка», «Магнит», «ВкусВилл», «Tasty Coffee», «МЕДСИ» и любые другие конкретные бренды) должны получать тег «Доставка и бренды». Теги «Супермаркеты», «Аптеки» и остальные общие теги ставь ТОЛЬКО общим категориям без привязки к одному бренду. УСЛОВИЯ И ЛИМИТЫ: если на скриншоте рядом с категорией указано условие или лимит (например, «от 1 000 ₽», «до 3 000 ₽», «только по QR / СБП»), извлеки его кратко (до 30 символов) в необязательное поле "condition". Если условия нет — не заполняй "condition" или оставь пустую строку. Верни строго JSON-массив объектов: [{"rawName": "string", "percent": number, "tag": "string", "condition": "string"}].';
 
 export interface RecognizedCategory {
   rawName: string;
   percent: number;
   tag: NormalizedTag;
+  condition?: string;
+}
+
+export interface GeminiMccLookupResult {
+  mcc: string;
+  mccName: string;
+  tag: NormalizedTag;
+  warning?: string;
 }
 
 const VALID_TAGS = new Set<string>(NORMALIZED_TAGS);
@@ -27,9 +36,12 @@ function parsePercentValue(value: unknown): number | null {
   return null;
 }
 
-function matchTag(value: unknown): NormalizedTag {
+function matchTag(value: unknown, itemName = ''): NormalizedTag {
   if (typeof value === 'string') {
     const trimmed = value.trim();
+    if (trimmed === 'Развлечения и культура') {
+      return migrateLegacyTag(trimmed, itemName).tag;
+    }
     if (VALID_TAGS.has(trimmed)) {
       return trimmed as NormalizedTag;
     }
@@ -52,38 +64,24 @@ function extractJsonText(rawText: string): string {
   return trimmed;
 }
 
-export async function recognizeCashbackScreenshots(params: {
-  files: File[];
+type GeminiPart =
+  | { text: string }
+  | { inline_data: { mime_type: string; data: string } };
+
+async function callGeminiJson(params: {
+  parts: GeminiPart[];
   apiKey: string;
   model: string;
-}): Promise<RecognizedCategory[]> {
-  const { files, apiKey, model } = params;
+  emptyResponseMessage: string;
+}): Promise<unknown> {
+  const { parts, apiKey, model, emptyResponseMessage } = params;
 
   const trimmedKey = apiKey.trim();
   if (!trimmedKey) {
     throw new Error('Не указан Gemini API Key. Откройте «Настройки» и сохраните ключ.');
   }
 
-  if (files.length === 0) {
-    throw new Error('Выберите хотя бы один скриншот для распознавания.');
-  }
-
   const trimmedModel = model.trim() || DEFAULT_GEMINI_MODEL;
-
-  const encodedImages = await Promise.all(
-    files.map((file) => compressImageToJpegBase64(file, 1200, 0.75))
-  );
-
-  const parts = [
-    { text: GEMINI_PROMPT },
-    ...encodedImages.map((img) => ({
-      inline_data: {
-        mime_type: img.mimeType,
-        data: img.data,
-      },
-    })),
-  ];
-
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     trimmedModel
   )}:generateContent?key=${encodeURIComponent(trimmedKey)}`;
@@ -154,15 +152,48 @@ export async function recognizeCashbackScreenshots(params: {
       .trim() ?? '';
 
   if (!rawText) {
-    throw new Error('Gemini вернул пустой ответ. Попробуйте более чёткие скриншоты.');
+    throw new Error(emptyResponseMessage);
   }
 
-  let parsed: unknown;
   try {
-    parsed = JSON.parse(extractJsonText(rawText));
+    return JSON.parse(extractJsonText(rawText)) as unknown;
   } catch {
     throw new Error('Не удалось разобрать JSON-ответ от Gemini. Повторите попытку.');
   }
+}
+
+export async function recognizeCashbackScreenshots(params: {
+  files: File[];
+  apiKey: string;
+  model: string;
+}): Promise<RecognizedCategory[]> {
+  const { files, apiKey, model } = params;
+
+  if (files.length === 0) {
+    throw new Error('Выберите хотя бы один скриншот для распознавания.');
+  }
+
+  const encodedImages = await Promise.all(
+    files.map((file) => compressImageToJpegBase64(file, 1200, 0.75))
+  );
+
+  const parts: GeminiPart[] = [
+    { text: GEMINI_PROMPT },
+    ...encodedImages.map((img) => ({
+      inline_data: {
+        mime_type: img.mimeType,
+        data: img.data,
+      },
+    })),
+  ];
+
+  const parsed = await callGeminiJson({
+    parts,
+    apiKey,
+    model,
+    emptyResponseMessage:
+      'Gemini вернул пустой ответ. Попробуйте более чёткие скриншоты.',
+  });
 
   if (!Array.isArray(parsed)) {
     throw new Error('Gemini вернул неожиданный формат (ожидался JSON-массив категорий).');
@@ -177,13 +208,81 @@ export async function recognizeCashbackScreenshots(params: {
     const percent = parsePercentValue(obj.percent);
     if (!rawName || percent === null) continue;
 
-    const tag = matchTag(obj.tag);
+    const tag = matchTag(obj.tag, rawName);
+    const condition =
+      typeof obj.condition === 'string' ? obj.condition.trim().slice(0, 120) : '';
     const dedupeKey = `${normalizeName(rawName)}::${percent}`;
 
     if (!deduped.has(dedupeKey)) {
-      deduped.set(dedupeKey, { rawName, percent, tag });
+      deduped.set(dedupeKey, {
+        rawName,
+        percent,
+        tag,
+        ...(condition ? { condition } : {}),
+      });
     }
   }
 
   return Array.from(deduped.values());
+}
+
+export async function lookupMerchantMccWithGemini(params: {
+  query: string;
+  apiKey: string;
+  model: string;
+}): Promise<GeminiMccLookupResult> {
+  const { query, apiKey, model } = params;
+  const trimmedQuery = query.trim();
+  if (!trimmedQuery) {
+    throw new Error('Введите название магазина или 4-значный MCC.');
+  }
+
+  const prompt = `Определи наиболее вероятный 4-значный MCC-код в российских банках для торговой точки, сервиса или кода: "${trimmedQuery}".
+Выбери один наиболее подходящий тег строго из списка: [${NORMALIZED_TAGS.join(', ')}].
+Правила тегов:
+- «Развлечения» — кино, парки, аквапарки, боулинг, концерты, билеты (MCC 7829, 7832, 7922, 7929, 7932–7933, 7996, 7998–7999).
+- «Искусство и музеи» — выставки, музеи, галереи, антиквариат, товары для творчества (MCC 5932, 5937, 5970–5973, 7991).
+- Если код пограничный (например, 5499, 5262, 5300, 5964, 7922 и т.п.) или у точки бывает несколько MCC, укажи короткое предупреждение в "warning".
+Верни строго JSON-объект: {"mcc": "4-значный код", "mccName": "краткое название MCC на русском", "tag": "один тег из списка", "warning": "опциональное короткое предупреждение или пустая строка"}.`;
+
+  const parsed = await callGeminiJson({
+    parts: [{ text: prompt }],
+    apiKey,
+    model,
+    emptyResponseMessage: 'Gemini не вернул данные по этому запросу.',
+  });
+
+  const candidate = Array.isArray(parsed) ? parsed[0] : parsed;
+  if (!candidate || typeof candidate !== 'object') {
+    throw new Error('Gemini вернул неожиданный формат ответа для MCC.');
+  }
+
+  const obj = candidate as Record<string, unknown>;
+  const rawMcc = typeof obj.mcc === 'string' || typeof obj.mcc === 'number'
+    ? String(obj.mcc)
+    : '';
+  const mccMatch = rawMcc.match(/\d{4}/);
+  const queryMccMatch = trimmedQuery.match(/^\d{4}$/);
+  const mcc = mccMatch?.[0] ?? queryMccMatch?.[0] ?? '';
+
+  if (!mcc) {
+    throw new Error('Не удалось определить 4-значный MCC-код. Попробуйте уточнить запрос.');
+  }
+
+  const mccName =
+    typeof obj.mccName === 'string' && obj.mccName.trim()
+      ? obj.mccName.trim()
+      : 'Категория торговой точки';
+  const tag = matchTag(obj.tag, `${trimmedQuery} ${mccName}`);
+  const warning =
+    typeof obj.warning === 'string' && obj.warning.trim()
+      ? obj.warning.trim()
+      : undefined;
+
+  return {
+    mcc,
+    mccName,
+    tag,
+    ...(warning ? { warning } : {}),
+  };
 }

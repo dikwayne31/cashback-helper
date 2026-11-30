@@ -14,7 +14,8 @@ export const NORMALIZED_TAGS = [
   'Дом и ремонт',
   'Красота',
   'Книги',
-  'Развлечения и культура',
+  'Развлечения',
+  'Искусство и музеи',
   'Спорт',
   'Животные',
   'Путешествия и отели',
@@ -42,7 +43,8 @@ export const TAG_EMOJI: Record<NormalizedTag, string> = {
   'Дом и ремонт': '🏠',
   'Красота': '💄',
   'Книги': '📚',
-  'Развлечения и культура': '🎭',
+  'Развлечения': '🎬',
+  'Искусство и музеи': '🎨',
   'Спорт': '⚽',
   'Животные': '🐾',
   'Путешествия и отели': '✈️',
@@ -57,6 +59,15 @@ export interface CategoryItem {
   percent: number;
   tag: NormalizedTag;
   selected: boolean;
+  condition?: string;
+}
+
+export interface CustomMerchant {
+  id: string;
+  name: string;
+  mcc: string;
+  tag: NormalizedTag;
+  note?: string;
 }
 
 export interface Bank {

@@ -1,12 +1,16 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { Bank } from '../types';
-import { sanitizeBanksList } from '../utils/storage';
+import { Bank, CustomMerchant } from '../types';
+import {
+  sanitizeBanksListWithMeta,
+  sanitizeCustomMerchantsListWithMeta,
+} from '../utils/storage';
 
 const APP_STATE_TABLE = 'app_state';
 const APP_STATE_ROW_ID = 'main';
 
 export interface CloudAppPayload {
   banks: Bank[];
+  customMerchants?: CustomMerchant[];
   updatedAt: string;
 }
 
@@ -54,7 +58,12 @@ export function getSupabaseClient(
 export async function fetchCloudBanks(
   url: string,
   anonKey: string
-): Promise<{ exists: boolean; banks: Bank[] | null }> {
+): Promise<{
+  exists: boolean;
+  banks: Bank[] | null;
+  customMerchants: CustomMerchant[];
+  migrated: boolean;
+}> {
   const client = getSupabaseClient(url, anonKey);
   if (!client) {
     throw new Error('Некорректный Supabase URL или Anon Key');
@@ -71,26 +80,40 @@ export async function fetchCloudBanks(
   }
 
   if (!data) {
-    return { exists: false, banks: null };
+    return { exists: false, banks: null, customMerchants: [], migrated: false };
   }
 
   const rawPayload = (data as { payload?: unknown }).payload;
   if (Array.isArray(rawPayload)) {
-    return { exists: true, banks: sanitizeBanksList(rawPayload) };
+    const banksRes = sanitizeBanksListWithMeta(rawPayload);
+    return {
+      exists: true,
+      banks: banksRes.banks,
+      customMerchants: [],
+      migrated: banksRes.migrated,
+    };
   }
 
   if (rawPayload && typeof rawPayload === 'object') {
-    const obj = rawPayload as { banks?: unknown };
-    return { exists: true, banks: sanitizeBanksList(obj.banks) };
+    const obj = rawPayload as { banks?: unknown; customMerchants?: unknown };
+    const banksRes = sanitizeBanksListWithMeta(obj.banks);
+    const merchantsRes = sanitizeCustomMerchantsListWithMeta(obj.customMerchants);
+    return {
+      exists: true,
+      banks: banksRes.banks,
+      customMerchants: merchantsRes.merchants,
+      migrated: banksRes.migrated || merchantsRes.migrated,
+    };
   }
 
-  return { exists: true, banks: null };
+  return { exists: true, banks: null, customMerchants: [], migrated: false };
 }
 
 export async function saveCloudBanks(
   url: string,
   anonKey: string,
-  banks: Bank[]
+  banks: Bank[],
+  customMerchants: CustomMerchant[] = []
 ): Promise<void> {
   const client = getSupabaseClient(url, anonKey);
   if (!client) {
@@ -99,6 +122,7 @@ export async function saveCloudBanks(
 
   const payload: CloudAppPayload = {
     banks,
+    customMerchants,
     updatedAt: new Date().toISOString(),
   };
 

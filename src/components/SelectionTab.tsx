@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { Plus, RotateCcw, Wand2 } from 'lucide-react';
 import { Bank, CategoryItem, OWNERS, Owner } from '../types';
 import { RecognizedCategory } from '../services/gemini';
 import { BankCard } from './BankCard';
@@ -8,6 +8,8 @@ interface SelectionTabProps {
   apiKey: string;
   model: string;
   onToggleCategory: (bankId: string, categoryId: string) => void;
+  onAutoSelectClick: () => void;
+  onResetSelectionClick: () => void;
   onAddCategoryClick: (bank: Bank) => void;
   onEditCategoryClick: (bank: Bank, category: CategoryItem) => void;
   onDeleteCategory: (bankId: string, categoryId: string) => void;
@@ -27,6 +29,8 @@ export function SelectionTab({
   apiKey,
   model,
   onToggleCategory,
+  onAutoSelectClick,
+  onResetSelectionClick,
   onAddCategoryClick,
   onEditCategoryClick,
   onDeleteCategory,
@@ -61,14 +65,36 @@ export function SelectionTab({
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onAddBankClick('Дима')}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 sm:text-sm"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Добавить банк</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={totalCategories === 0}
+            onClick={onAutoSelectClick}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+          >
+            <Wand2 className="h-4 w-4" />
+            <span>Автоподбор</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={totalSelected === 0}
+            onClick={onResetSelectionClick}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+          >
+            <RotateCcw className="h-4 w-4" />
+            <span>Сбросить выбор</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onAddBankClick('Дима')}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 sm:text-sm"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Добавить банк</span>
+          </button>
+        </div>
       </div>
 
       {/* Секции по владельцам */}

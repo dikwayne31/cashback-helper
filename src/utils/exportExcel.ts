@@ -76,6 +76,7 @@ export async function exportCashbackToExcel(banks: Bank[]): Promise<string> {
     { header: 'Процент %', key: 'percent' },
     { header: 'Владелец', key: 'owner' },
     { header: 'Банк', key: 'bankName' },
+    { header: 'Условие', key: 'condition' },
     { header: 'Заметка', key: 'note' },
   ];
 
@@ -89,6 +90,7 @@ export async function exportCashbackToExcel(banks: Bank[]): Promise<string> {
           percent: cat.percent,
           owner: bank.owner,
           bankName: bank.name,
+          condition: cat.condition?.trim() || '—',
           note: bank.note.trim() || '—',
         }))
     )
@@ -114,7 +116,7 @@ export async function exportCashbackToExcel(banks: Bank[]): Promise<string> {
         cell.alignment = {
           vertical: 'middle',
           horizontal: colNumber === 3 ? 'right' : 'left',
-          wrapText: colNumber === 6,
+          wrapText: colNumber === 6 || colNumber === 7,
         };
         if (colNumber === 3) {
           cell.numFmt = '0.##"%"';
@@ -127,7 +129,11 @@ export async function exportCashbackToExcel(banks: Bank[]): Promise<string> {
     }
   });
 
-  autoFitColumns(cheatsheetSheet, [16, 20, 13, 12, 14, 22], [28, 34, 15, 14, 20, 48]);
+  autoFitColumns(
+    cheatsheetSheet,
+    [16, 20, 13, 12, 14, 18, 22],
+    [28, 34, 15, 14, 20, 32, 48]
+  );
 
   // Лист 2 — Все категории по всем банкам
   const allSheet = workbook.addWorksheet('Все категории', {
@@ -141,6 +147,7 @@ export async function exportCashbackToExcel(banks: Bank[]): Promise<string> {
     { header: 'Категория', key: 'rawName' },
     { header: '%', key: 'percent' },
     { header: 'Статус', key: 'status' },
+    { header: 'Условие', key: 'condition' },
   ];
 
   const allRows: Array<{
@@ -150,6 +157,7 @@ export async function exportCashbackToExcel(banks: Bank[]): Promise<string> {
     rawName: string;
     percent: number;
     status: string;
+    condition: string;
     selected: boolean;
   }> = [];
 
@@ -167,6 +175,7 @@ export async function exportCashbackToExcel(banks: Bank[]): Promise<string> {
         rawName: cat.rawName,
         percent: cat.percent,
         status: cat.selected ? 'Выбрано' : '—',
+        condition: cat.condition?.trim() || '—',
         selected: cat.selected,
       });
     }
@@ -180,6 +189,7 @@ export async function exportCashbackToExcel(banks: Bank[]): Promise<string> {
       rawName: item.rawName,
       percent: item.percent,
       status: item.status,
+      condition: item.condition,
     });
   }
 
@@ -201,6 +211,7 @@ export async function exportCashbackToExcel(banks: Bank[]): Promise<string> {
         cell.alignment = {
           vertical: 'middle',
           horizontal: colNumber === 3 || colNumber === 5 ? 'right' : 'left',
+          wrapText: colNumber === 7,
         };
         if (colNumber === 5) {
           cell.numFmt = '0.##"%"';
@@ -217,7 +228,7 @@ export async function exportCashbackToExcel(banks: Bank[]): Promise<string> {
     }
   });
 
-  autoFitColumns(allSheet, [12, 14, 9, 22, 9, 12], [16, 22, 12, 36, 12, 14]);
+  autoFitColumns(allSheet, [12, 14, 9, 22, 9, 12, 18], [16, 22, 12, 36, 12, 14, 32]);
 
   const buffer = await workbook.xlsx.writeBuffer();
   const filename = `${getExportFileBaseName()}.xlsx`;

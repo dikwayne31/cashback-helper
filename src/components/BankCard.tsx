@@ -414,19 +414,20 @@ export function BankCard({
           sortedCategories.map((category) => {
             const overlap = getOverlapInfo(allBanks, bank.id, category);
             const isCovered = overlap?.type === 'covered';
-            const isBetter = overlap?.type === 'better';
+            const isBetterThanSelected = overlap?.type === 'better_than_selected';
+            const isBetterAvailable = overlap?.type === 'better_available';
 
             let rowStyle =
               'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70';
             if (category.selected) {
               rowStyle =
                 'border-emerald-400 bg-emerald-50/90 shadow-2xs ring-1 ring-emerald-400/40';
-            } else if (isBetter) {
+            } else if (isBetterThanSelected) {
               rowStyle =
-                'border-amber-300 bg-amber-50/60 hover:border-amber-400 hover:bg-amber-50';
+                'border-amber-300/90 bg-amber-50/60 hover:border-amber-400 hover:bg-amber-50';
             } else if (isCovered) {
               rowStyle =
-                'border-slate-200/80 bg-slate-50/70 opacity-60 hover:opacity-85';
+                'border-slate-200/70 bg-slate-100/85 hover:border-slate-300/80 hover:bg-slate-100';
             }
 
             return (
@@ -449,7 +450,9 @@ export function BankCard({
                     className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-md border transition ${
                       category.selected
                         ? 'border-emerald-600 bg-emerald-600 text-white'
-                        : 'border-slate-300 bg-white group-hover:border-slate-400'
+                        : isCovered
+                          ? 'border-slate-300/80 bg-slate-50 group-hover:border-slate-400'
+                          : 'border-slate-300 bg-white group-hover:border-slate-400'
                     }`}
                   >
                     {category.selected && <Check className="h-3 w-3 stroke-[3]" />}
@@ -461,31 +464,56 @@ export function BankCard({
                         className={`text-sm font-medium leading-snug ${
                           category.selected
                             ? 'text-emerald-950'
-                            : 'text-slate-800'
+                            : isCovered
+                              ? 'text-slate-400'
+                              : 'text-slate-800'
                         }`}
                       >
                         {category.rawName}
                       </span>
-                      <span className="text-[11px] text-slate-400">
+                      <span
+                        className={`text-[11px] ${
+                          isCovered ? 'text-slate-400/80' : 'text-slate-400'
+                        }`}
+                      >
                         {TAG_EMOJI[category.tag]} {category.tag}
                       </span>
                     </div>
 
-                    {/* Умная подсветка пересечений */}
+                    {category.condition && (
+                      <div
+                        className={`mt-1 inline-flex max-w-full flex-wrap break-words rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
+                          isCovered
+                            ? 'bg-slate-200/60 text-slate-400'
+                            : 'bg-violet-50 text-violet-700 ring-1 ring-violet-200/70'
+                        }`}
+                      >
+                        {category.condition}
+                      </div>
+                    )}
+
+                    {/* Подсветка выгодности / дублей по приоритету */}
                     {isCovered && overlap && (
-                      <div className="mt-1 inline-flex items-center rounded-md bg-slate-200/80 px-1.5 py-0.5 text-[11px] font-medium text-slate-700">
-                        Уже есть {formatPercent(overlap.bestPercent)}% (
+                      <div className="mt-1 inline-flex max-w-full flex-wrap rounded-md bg-slate-200/85 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+                        Уже выбрано: {formatPercent(overlap.bestPercent)}% (
                         {overlap.sourceOwner} · {overlap.sourceBankName})
                       </div>
                     )}
 
-                    {isBetter && overlap && (
+                    {isBetterThanSelected && overlap && (
                       <div
-                        className="mt-1 inline-flex items-center rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-400/50"
+                        className="mt-1 inline-flex max-w-full flex-wrap rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-400/50"
                         title={`Сейчас выбрано в: ${overlap.sourceOwner} · ${overlap.sourceBankName}`}
                       >
-                        Выгоднее: {formatPercent(category.percent)}% vs{' '}
+                        Выгоднее выбранного: {formatPercent(category.percent)}% vs{' '}
                         {formatPercent(overlap.bestPercent)}% (
+                        {overlap.sourceOwner} · {overlap.sourceBankName})
+                      </div>
+                    )}
+
+                    {isBetterAvailable && overlap && (
+                      <div className="mt-1 inline-flex max-w-full flex-wrap rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-sky-900/80 ring-1 ring-sky-200/70">
+                        Есть выгоднее: {formatPercent(overlap.bestPercent)}% (
                         {overlap.sourceOwner} · {overlap.sourceBankName})
                       </div>
                     )}
@@ -495,12 +523,14 @@ export function BankCard({
                 {/* Процент и кнопки редактирования/удаления */}
                 <div className="flex shrink-0 items-center gap-1">
                   <span
-                    className={`rounded-lg px-1.5 py-0.5 text-sm font-bold tabular-nums ${
+                    className={`rounded-lg px-1.5 py-0.5 text-sm tabular-nums ${
                       category.selected
-                        ? 'text-emerald-700'
-                        : isBetter
-                          ? 'text-amber-700'
-                          : 'text-slate-900'
+                        ? 'font-bold text-emerald-700'
+                        : isBetterThanSelected
+                          ? 'font-bold text-amber-700'
+                          : isCovered
+                            ? 'font-semibold text-slate-400'
+                            : 'font-bold text-slate-900'
                     }`}
                   >
                     {formatPercent(category.percent)}%

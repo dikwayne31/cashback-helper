@@ -11,7 +11,12 @@ interface CategoryFormModalProps {
   isOpen: boolean;
   bankTitle: string;
   editingCategory: CategoryItem | null;
-  onSave: (data: { rawName: string; percent: number; tag: NormalizedTag }) => void;
+  onSave: (data: {
+    rawName: string;
+    percent: number;
+    tag: NormalizedTag;
+    condition?: string;
+  }) => void;
   onClose: () => void;
 }
 
@@ -25,6 +30,7 @@ export function CategoryFormModal({
   const [rawName, setRawName] = useState('');
   const [percent, setPercent] = useState('5');
   const [tag, setTag] = useState<NormalizedTag>('Супермаркеты');
+  const [condition, setCondition] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -33,10 +39,12 @@ export function CategoryFormModal({
       setRawName(editingCategory.rawName);
       setPercent(String(editingCategory.percent));
       setTag(editingCategory.tag);
+      setCondition(editingCategory.condition ?? '');
     } else {
       setRawName('');
       setPercent('5');
       setTag('Супермаркеты');
+      setCondition('');
     }
     setError('');
   }, [isOpen, editingCategory]);
@@ -56,10 +64,12 @@ export function CategoryFormModal({
       return;
     }
 
+    const trimmedCondition = condition.trim();
     onSave({
       rawName: trimmed,
       percent: Math.round(normalizedPercent * 100) / 100,
       tag,
+      ...(trimmedCondition ? { condition: trimmedCondition } : {}),
     });
   };
 
@@ -149,6 +159,24 @@ export function CategoryFormModal({
                 ))}
               </select>
             </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="cat-condition"
+              className="mb-1.5 block text-sm font-medium text-slate-700"
+            >
+              Комментарий / условие (необязательно)
+            </label>
+            <input
+              id="cat-condition"
+              type="text"
+              maxLength={120}
+              value={condition}
+              onChange={(e) => setCondition(e.target.value)}
+              placeholder="Например: от 1 000 ₽, до 3 000 ₽, только по QR / СБП"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-hidden transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+            />
           </div>
 
           {error && (

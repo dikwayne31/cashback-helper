@@ -4,6 +4,7 @@ import {
   AppSettings,
   Bank,
   CategoryItem,
+  CustomMerchant,
   NormalizedTag,
   Owner,
   SyncStatus,
@@ -11,11 +12,14 @@ import {
 import { createDefaultBanks, createId } from './data/defaultBanks';
 import {
   loadBanks,
+  loadCustomMerchants,
   loadSettings,
   saveBanks,
+  saveCustomMerchants,
   saveSettings,
 } from './utils/storage';
 import { normalizeName } from './utils/overlap';
+import { autoSelectCategories } from './utils/autoSelect';
 import { RecognizedCategory } from './services/gemini';
 import {
   fetchCloudBanks,
@@ -38,6 +42,9 @@ interface ToastState {
 
 export function App() {
   const [banks, setBanks] = useState<Bank[]>(() => loadBanks());
+  const [customMerchants, setCustomMerchants] = useState<CustomMerchant[]>(() =>
+    loadCustomMerchants()
+  );
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
   const [activeTab, setActiveTab] = useState<ActiveTab>('selection');
 
@@ -52,6 +59,7 @@ export function App() {
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [clearMonthOpen, setClearMonthOpen] = useState(false);
+  const [resetSelectionOpen, setResetSelectionOpen] = useState(false);
   const [resetBanksOpen, setResetBanksOpen] = useState(false);
 
   const [bankModalState, setBankModalState] = useState<{
@@ -73,6 +81,8 @@ export function App() {
   // Refs для защиты от лишних циклов и гонок синхронизации
   const banksRef = useRef(banks);
   banksRef.current = banks;
+  const customMerchantsRef = useRef(customMerchants);
+  customMerchantsRef.current = customMerchants;
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
@@ -114,12 +124,20 @@ export function App() {
     try {
       const result = await fetchCloudBanks(supabaseUrl, supabaseAnonKey);
       if (result.exists && result.banks) {
-        skipNextPushRef.current = true;
+        if (!result.migrated) {
+          skipNextPushRef.current = true;
+        }
         setBanks(result.banks);
+        setCustomMerchants(result.customMerchants);
         pendingPushRef.current = false;
         setSyncStatus('synced');
       } else if (!result.exists && seedIfEmpty) {
-        await saveCloudBanks(supabaseUrl, supabaseAnonKey, banksRef.current);
+        await saveCloudBanks(
+          supabaseUrl,
+          supabaseAnonKey,
+          banksRef.current,
+          customMerchantsRef.current
+        );
         pendingPushRef.current = false;
         setSyncStatus('synced');
       } else {
@@ -135,34 +153,42 @@ export function App() {
     }
   }, []);
 
-  const pushToCloud = useCallback(async (dataToSave: Bank[]) => {
-    const { supabaseUrl, supabaseAnonKey } = settingsRef.current;
-    if (!hasSupabaseConfig(supabaseUrl, supabaseAnonKey)) {
-      setSyncStatus('unconfigured');
-      return;
-    }
+  const pushToCloud = useCallback(
+    async (dataToSave: Bank[], merchantsToSave: CustomMerchant[]) => {
+      const { supabaseUrl, supabaseAnonKey } = settingsRef.current;
+      if (!hasSupabaseConfig(supabaseUrl, supabaseAnonKey)) {
+        setSyncStatus('unconfigured');
+        return;
+      }
 
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      pendingPushRef.current = true;
-      setSyncStatus('offline');
-      setSyncError('Нет подключения к интернету');
-      return;
-    }
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        pendingPushRef.current = true;
+        setSyncStatus('offline');
+        setSyncError('Нет подключения к интернету');
+        return;
+      }
 
-    setSyncStatus('syncing');
-    setSyncError('');
-    try {
-      await saveCloudBanks(supabaseUrl, supabaseAnonKey, dataToSave);
-      pendingPushRef.current = false;
-      setSyncStatus('synced');
-    } catch (err) {
-      pendingPushRef.current = true;
-      const msg =
-        err instanceof Error ? err.message : 'Ошибка сохранения в Supabase';
-      setSyncError(msg);
-      setSyncStatus('offline');
-    }
-  }, []);
+      setSyncStatus('syncing');
+      setSyncError('');
+      try {
+        await saveCloudBanks(
+          supabaseUrl,
+          supabaseAnonKey,
+          dataToSave,
+          merchantsToSave
+        );
+        pendingPushRef.current = false;
+        setSyncStatus('synced');
+      } catch (err) {
+        pendingPushRef.current = true;
+        const msg =
+          err instanceof Error ? err.message : 'Ошибка сохранения в Supabase';
+        setSyncError(msg);
+        setSyncStatus('offline');
+      }
+    },
+    []
+  );
 
   // Сохранение настроек и первичная/повторная загрузка из Supabase при смене ключей
   useEffect(() => {
@@ -177,9 +203,10 @@ export function App() {
     void pullFromCloud(true);
   }, [settings, pullFromCloud]);
 
-  // Локальное сохранение + отложенная на 500 мс отправка в Supabase при любом изменении banks
+  // Локальное сохранение + отложенная на 500 мс отправка в Supabase при любом изменении banks или customMerchants
   useEffect(() => {
     saveBanks(banks);
+    saveCustomMerchants(customMerchants);
 
     if (!isInitialPullDoneRef.current) {
       return;
@@ -209,9 +236,9 @@ export function App() {
 
     debounceTimerRef.current = window.setTimeout(() => {
       debounceTimerRef.current = null;
-      void pushToCloud(banksRef.current);
+      void pushToCloud(banksRef.current, customMerchantsRef.current);
     }, 500);
-  }, [banks, pushToCloud]);
+  }, [banks, customMerchants, pushToCloud]);
 
   // Отслеживание состояния сети и возврата в приложение (PWA / мобильные вкладки)
   useEffect(() => {
@@ -227,7 +254,7 @@ export function App() {
         return;
       }
       if (pendingPushRef.current) {
-        void pushToCloud(banksRef.current);
+        void pushToCloud(banksRef.current, customMerchantsRef.current);
       } else {
         void pullFromCloud(false);
       }
@@ -240,7 +267,7 @@ export function App() {
       }
       if (typeof navigator !== 'undefined' && !navigator.onLine) return;
       if (pendingPushRef.current) {
-        void pushToCloud(banksRef.current);
+        void pushToCloud(banksRef.current, customMerchantsRef.current);
       } else if (debounceTimerRef.current === null) {
         void pullFromCloud(false);
       }
@@ -266,7 +293,7 @@ export function App() {
       return;
     }
     if (pendingPushRef.current) {
-      void pushToCloud(banksRef.current);
+      void pushToCloud(banksRef.current, customMerchantsRef.current);
     } else {
       void pullFromCloud(true);
     }
@@ -343,9 +370,12 @@ export function App() {
     rawName: string;
     percent: number;
     tag: NormalizedTag;
+    condition?: string;
   }) => {
     const targetBank = categoryModalState.bank;
     if (!targetBank) return;
+
+    const cleanCondition = data.condition?.trim();
 
     if (categoryModalState.editingCategory) {
       const catId = categoryModalState.editingCategory.id;
@@ -354,9 +384,21 @@ export function App() {
           bank.id === targetBank.id
             ? {
                 ...bank,
-                categories: bank.categories.map((cat) =>
-                  cat.id === catId ? { ...cat, ...data } : cat
-                ),
+                categories: bank.categories.map((cat) => {
+                  if (cat.id !== catId) return cat;
+                  const nextCat: CategoryItem = {
+                    ...cat,
+                    rawName: data.rawName,
+                    percent: data.percent,
+                    tag: data.tag,
+                  };
+                  if (cleanCondition) {
+                    nextCat.condition = cleanCondition;
+                  } else {
+                    delete nextCat.condition;
+                  }
+                  return nextCat;
+                }),
               }
             : bank
         )
@@ -364,8 +406,11 @@ export function App() {
     } else {
       const newCat: CategoryItem = {
         id: createId(),
-        ...data,
+        rawName: data.rawName,
+        percent: data.percent,
+        tag: data.tag,
         selected: false,
+        ...(cleanCondition ? { condition: cleanCondition } : {}),
       };
       setBanks((prev) =>
         prev.map((bank) =>
@@ -376,6 +421,86 @@ export function App() {
       );
     }
     setCategoryModalState({ open: false, bank: null, editingCategory: null });
+  };
+
+  const handleUpdateCategoryCondition = (
+    bankId: string,
+    categoryId: string,
+    condition: string
+  ) => {
+    const trimmed = condition.trim();
+    setBanks((prev) =>
+      prev.map((bank) =>
+        bank.id === bankId
+          ? {
+              ...bank,
+              categories: bank.categories.map((cat) => {
+                if (cat.id !== categoryId) return cat;
+                const nextCat: CategoryItem = { ...cat };
+                if (trimmed) {
+                  nextCat.condition = trimmed;
+                } else {
+                  delete nextCat.condition;
+                }
+                return nextCat;
+              }),
+            }
+          : bank
+      )
+    );
+    notify(
+      trimmed ? 'Условие категории сохранено' : 'Условие категории удалено',
+      'success'
+    );
+  };
+
+  const handleAutoSelect = () => {
+    const nextBanks = autoSelectCategories(banks);
+    const chosenCount = nextBanks.reduce(
+      (sum, b) => sum + b.categories.filter((c) => c.selected).length,
+      0
+    );
+    setBanks(nextBanks);
+    notify(
+      chosenCount > 0
+        ? `Автоподбор завершён: выбрано категорий — ${chosenCount}`
+        : 'Нет доступных категорий для автоподбора',
+      chosenCount > 0 ? 'success' : 'info'
+    );
+  };
+
+  const handleResetSelectionClick = () => {
+    if (totalSelectedCount === 0) return;
+    setResetSelectionOpen(true);
+  };
+
+  const handleConfirmResetSelection = () => {
+    setBanks((prev) =>
+      prev.map((bank) => ({
+        ...bank,
+        categories: bank.categories.map((cat) => ({ ...cat, selected: false })),
+      }))
+    );
+    setResetSelectionOpen(false);
+    notify('Выбор категорий сброшен', 'info');
+  };
+
+  const handleAddCustomMerchant = (data: Omit<CustomMerchant, 'id'>) => {
+    const newMerchant: CustomMerchant = {
+      id: createId(),
+      ...data,
+    };
+    setCustomMerchants((prev) => [newMerchant, ...prev]);
+  };
+
+  const handleUpdateCustomMerchant = (updated: CustomMerchant) => {
+    setCustomMerchants((prev) =>
+      prev.map((item) => (item.id === updated.id ? updated : item))
+    );
+  };
+
+  const handleDeleteCustomMerchant = (id: string) => {
+    setCustomMerchants((prev) => prev.filter((item) => item.id !== id));
   };
 
   const handleDeleteCategory = (bankId: string, categoryId: string) => {
@@ -414,6 +539,7 @@ export function App() {
         percent: item.percent,
         tag: item.tag,
         selected: false,
+        ...(item.condition ? { condition: item.condition } : {}),
       });
     }
 
@@ -468,6 +594,8 @@ export function App() {
             apiKey={settings.geminiApiKey}
             model={settings.geminiModel}
             onToggleCategory={handleToggleCategory}
+            onAutoSelectClick={handleAutoSelect}
+            onResetSelectionClick={handleResetSelectionClick}
             onAddCategoryClick={(bank) =>
               setCategoryModalState({ open: true, bank, editingCategory: null })
             }
@@ -501,7 +629,15 @@ export function App() {
         ) : (
           <CheatsheetTab
             banks={banks}
+            apiKey={settings.geminiApiKey}
+            model={settings.geminiModel}
+            customMerchants={customMerchants}
             onGoToSelection={() => setActiveTab('selection')}
+            onUpdateCategoryCondition={handleUpdateCategoryCondition}
+            onAddCustomMerchant={handleAddCustomMerchant}
+            onUpdateCustomMerchant={handleUpdateCustomMerchant}
+            onDeleteCustomMerchant={handleDeleteCustomMerchant}
+            onOpenSettings={() => setSettingsOpen(true)}
             onNotify={notify}
           />
         )}
@@ -566,6 +702,16 @@ export function App() {
         variant="danger"
         onConfirm={handleConfirmClearMonth}
         onCancel={() => setClearMonthOpen(false)}
+      />
+
+      <ConfirmModal
+        isOpen={resetSelectionOpen}
+        title="Сбросить выбранные категории?"
+        description={`Будет снято выделение со всех выбранных категорий (${totalSelectedCount}). Сами категории и банки останутся в списке.`}
+        confirmLabel="Сбросить выбор"
+        variant="warning"
+        onConfirm={handleConfirmResetSelection}
+        onCancel={() => setResetSelectionOpen(false)}
       />
 
       <ConfirmModal

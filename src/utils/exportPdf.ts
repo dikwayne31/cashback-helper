@@ -59,6 +59,7 @@ export async function exportCashbackToPdf(banks: Bank[]): Promise<string> {
         .filter((cat) => cat.selected)
         .map((cat) => ({
           rawName: cat.rawName,
+          condition: cat.condition?.trim() || '',
           percent: cat.percent,
           ownerBank: `${bank.owner} · ${bank.name}`,
           note: bank.note.trim() || '—',
@@ -78,8 +79,18 @@ export async function exportCashbackToPdf(banks: Bank[]): Promise<string> {
     ],
     ...rows.map((item, idx): TableCell[] => {
       const fillColor = idx % 2 === 1 ? '#f8fafc' : undefined;
+      const categoryCell: TableCell = item.condition
+        ? {
+            stack: [
+              { text: item.rawName, style: 'cellText' },
+              { text: `Условие: ${item.condition}`, style: 'cellCondition' },
+            ],
+            fillColor,
+          }
+        : { text: item.rawName, style: 'cellText', fillColor };
+
       return [
-        { text: item.rawName, style: 'cellText', fillColor },
+        categoryCell,
         {
           text: `${formatPercent(item.percent)}%`,
           style: 'cellPercent',
@@ -150,6 +161,11 @@ export async function exportCashbackToPdf(banks: Bank[]): Promise<string> {
         bold: true,
         fontSize: 9.5,
         color: '#0f172a',
+      },
+      cellCondition: {
+        fontSize: 8,
+        color: '#6d28d9',
+        margin: [0, 2, 0, 0],
       },
       cellPercent: {
         bold: true,

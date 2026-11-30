@@ -6,6 +6,7 @@ export interface CheatsheetEntry {
   rawName: string;
   percent: number;
   tag: NormalizedTag;
+  condition?: string;
   bankId: string;
   bankName: string;
   owner: Owner;
@@ -51,8 +52,11 @@ export function formatCheatsheetForChat(
       const emoji = TAG_EMOJI[tag];
       lines.push(`${emoji} ${tag}`);
       for (const item of sorted) {
+        const condSuffix = item.condition?.trim()
+          ? ` [${item.condition.trim()}]`
+          : '';
         lines.push(
-          `• ${item.rawName} — ${formatPercent(item.percent)}% (${item.owner} · ${item.bankName})`
+          `• ${item.rawName}${condSuffix} — ${formatPercent(item.percent)}% (${item.owner} · ${item.bankName})`
         );
       }
       lines.push('');
@@ -65,8 +69,11 @@ export function formatCheatsheetForChat(
 
     for (const item of sorted) {
       const emoji = TAG_EMOJI[item.tag];
+      const condSuffix = item.condition?.trim()
+        ? ` [${item.condition.trim()}]`
+        : '';
       lines.push(
-        `${emoji} ${formatPercent(item.percent)}% — ${item.rawName} (${item.owner} · ${item.bankName})`
+        `${emoji} ${formatPercent(item.percent)}% — ${item.rawName}${condSuffix} (${item.owner} · ${item.bankName})`
       );
     }
     lines.push('');
