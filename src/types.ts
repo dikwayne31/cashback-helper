@@ -76,8 +76,12 @@ export interface Bank {
   owner: Owner;
   limit: number;
   note: string;
+  hasCreditCard?: boolean;
   categories: CategoryItem[];
 }
+
+export type PeriodMode = 'current' | 'next';
+export type CategoriesByBank = Record<string, CategoryItem[]>;
 
 export interface AppSettings {
   geminiApiKey: string;

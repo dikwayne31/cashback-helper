@@ -19,6 +19,7 @@ import {
   CustomMerchant,
   NORMALIZED_TAGS,
   NormalizedTag,
+  PeriodMode,
   TAG_EMOJI,
 } from '../types';
 import {
@@ -34,6 +35,7 @@ import {
 
 interface MerchantMccLookupProps {
   banks: Bank[];
+  period?: PeriodMode;
   apiKey: string;
   model: string;
   customMerchants: CustomMerchant[];
@@ -58,11 +60,13 @@ function BestCardsSection({
   aliases,
   tag,
   banks,
+  period = 'current',
 }: {
   merchantName?: string;
   aliases?: string[];
   tag: NormalizedTag;
   banks: Bank[];
+  period?: PeriodMode;
 }) {
   const { recommendations, isFallbackAll } = useMemo(
     () => findBestPaymentCards({ merchantName, aliases, tag }, banks),
@@ -85,7 +89,8 @@ function BestCardsSection({
 
       {recommendations.length === 0 ? (
         <p className="text-xs text-slate-500">
-          Нет выбранных категорий под этот тег или «На всё» в текущем месяце.
+          Нет выбранных категорий под этот тег или «На всё»{' '}
+          {period === 'next' ? 'в следующем месяце' : 'в текущем месяце'}.
         </p>
       ) : (
         <div className="space-y-2">
@@ -145,6 +150,7 @@ function BestCardsSection({
 
 export function MerchantMccLookup({
   banks,
+  period = 'current',
   apiKey,
   model,
   customMerchants,
@@ -625,6 +631,7 @@ export function MerchantMccLookup({
                   aliases={res.aliases}
                   tag={res.tag}
                   banks={banks}
+                  period={period}
                 />
               </div>
             ))
@@ -751,6 +758,7 @@ export function MerchantMccLookup({
                     merchantName={isDigitsMcc ? undefined : aiResult.query}
                     tag={aiResult.data.tag}
                     banks={banks}
+                    period={period}
                   />
                 </div>
               )}

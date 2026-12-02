@@ -1,20 +1,34 @@
-export function getExportFileBaseName(): string {
+import { PeriodMode } from '../types';
+
+export function getDateForPeriod(period: PeriodMode = 'current'): Date {
   const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
+  if (period === 'next') {
+    return new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  }
+  return now;
+}
+
+export function getExportFileBaseName(period: PeriodMode = 'current'): string {
+  const target = getDateForPeriod(period);
+  const year = target.getFullYear();
+  const month = String(target.getMonth() + 1).padStart(2, '0');
   return `cashback-${year}-${month}`;
 }
 
-export function getCurrentMonthYearRu(): string {
+export function getMonthYearRu(period: PeriodMode = 'current'): string {
   const formatted = new Intl.DateTimeFormat('ru-RU', {
     month: 'long',
     year: 'numeric',
   })
-    .format(new Date())
+    .format(getDateForPeriod(period))
     .replace(/\s*г\.$/i, '')
     .trim();
 
   return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+}
+
+export function getCurrentMonthYearRu(): string {
+  return getMonthYearRu('current');
 }
 
 export function triggerBlobDownload(blob: Blob, filename: string): void {

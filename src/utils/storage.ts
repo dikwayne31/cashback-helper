@@ -1,11 +1,13 @@
 import {
   AppSettings,
   Bank,
+  CategoriesByBank,
   CategoryItem,
   CustomMerchant,
   DEFAULT_GEMINI_MODEL,
   NORMALIZED_TAGS,
   NormalizedTag,
+  OWNERS,
   Owner,
 } from '../types';
 import { createDefaultBanks, createId } from '../data/defaultBanks';
@@ -13,6 +15,13 @@ import { createDefaultBanks, createId } from '../data/defaultBanks';
 const BANKS_STORAGE_KEY = 'family-cashback-banks-v1';
 const CUSTOM_MERCHANTS_STORAGE_KEY = 'family-cashback-custom-merchants-v1';
 const SETTINGS_STORAGE_KEY = 'family-cashback-settings-v1';
+const NEXT_MONTH_CATEGORIES_STORAGE_KEY =
+  'family-cashback-next-month-categories-v1';
+const PINNED_IDS_STORAGE_KEY = 'family-cashback-pinned-ids-v1';
+const NEXT_MONTH_PINNED_IDS_STORAGE_KEY =
+  'family-cashback-next-month-pinned-ids-v1';
+const SELECTION_OWNERS_STORAGE_KEY = 'family-cashback-selection-owners-v1';
+const COLLAPSED_TAGS_STORAGE_KEY = 'family-cashback-collapsed-tags-v1';
 const CURRENT_SETTINGS_VERSION = 2;
 
 const VALID_TAGS = new Set<string>(NORMALIZED_TAGS);
@@ -117,6 +126,7 @@ function sanitizeBank(raw: unknown): {
       owner: normalizeOwner(item.owner),
       limit: limitNum,
       note: typeof item.note === 'string' ? item.note : '',
+      hasCreditCard: Boolean(item.hasCreditCard),
       categories,
     },
     migrated,
@@ -305,6 +315,186 @@ export function saveSettings(settings: AppSettings): void {
         settingsVersion: CURRENT_SETTINGS_VERSION,
       })
     );
+  } catch {
+    // Игнорируем ошибку квоты или недоступности localStorage
+  }
+}
+
+export function sanitizeCategoriesByBankWithMeta(
+  raw: unknown,
+  validBankIds?: Set<string>
+): {
+  map: CategoriesByBank;
+  migrated: boolean;
+} {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { map: {}, migrated: false };
+  }
+
+  let migrated = false;
+  const map: CategoriesByBank = {};
+  const entries = Object.entries(raw as Record<string, unknown>);
+
+  for (const [bankId, rawCategories] of entries) {
+    if (!bankId) continue;
+    if (validBankIds && !validBankIds.has(bankId)) continue;
+    if (!Array.isArray(rawCategories)) continue;
+
+    const categories: CategoryItem[] = [];
+    for (const rawCat of rawCategories) {
+      const res = sanitizeCategory(rawCat);
+      if (res.category) {
+        categories.push(res.category);
+        if (res.migrated) migrated = true;
+      }
+    }
+
+    if (categories.length > 0) {
+      map[bankId] = categories;
+    }
+  }
+
+  return { map, migrated };
+}
+
+export function sanitizeStringArray(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const unique = new Set<string>();
+  for (const item of raw) {
+    if (typeof item === 'string') {
+      const trimmed = item.trim();
+      if (trimmed) unique.add(trimmed);
+    }
+  }
+  return Array.from(unique);
+}
+
+export function loadNextMonthCategories(
+  validBankIds?: Set<string>
+): CategoriesByBank {
+  try {
+    const raw = localStorage.getItem(NEXT_MONTH_CATEGORIES_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    const { map, migrated } = sanitizeCategoriesByBankWithMeta(
+      parsed,
+      validBankIds
+    );
+    if (migrated) {
+      saveNextMonthCategories(map);
+    }
+    return map;
+  } catch {
+    return {};
+  }
+}
+
+export function saveNextMonthCategories(map: CategoriesByBank): void {
+  try {
+    localStorage.setItem(
+      NEXT_MONTH_CATEGORIES_STORAGE_KEY,
+      JSON.stringify(map)
+    );
+  } catch {
+    // Игнорируем ошибку квоты или недоступности localStorage
+  }
+}
+
+function loadStringArrayFromStorage(key: string): string[] {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return sanitizeStringArray(parsed);
+  } catch {
+    return [];
+  }
+}
+
+function saveStringArrayToStorage(key: string, ids: string[]): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(sanitizeStringArray(ids)));
+  } catch {
+    // Игнорируем ошибку квоты или недоступности localStorage
+  }
+}
+
+export function loadPinnedCategoryIds(): string[] {
+  return loadStringArrayFromStorage(PINNED_IDS_STORAGE_KEY);
+}
+
+export function savePinnedCategoryIds(ids: string[]): void {
+  saveStringArrayToStorage(PINNED_IDS_STORAGE_KEY, ids);
+}
+
+export function loadNextMonthPinnedIds(): string[] {
+  return loadStringArrayFromStorage(NEXT_MONTH_PINNED_IDS_STORAGE_KEY);
+}
+
+export function saveNextMonthPinnedIds(ids: string[]): void {
+  saveStringArrayToStorage(NEXT_MONTH_PINNED_IDS_STORAGE_KEY, ids);
+}
+
+export function loadSelectionOwners(): Owner[] {
+  try {
+    const raw = localStorage.getItem(SELECTION_OWNERS_STORAGE_KEY);
+    if (!raw) return [...OWNERS];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [...OWNERS];
+
+    const validOwners = new Set<Owner>();
+    for (const item of parsed) {
+      if (item === 'Дима' || item === 'Аня') {
+        validOwners.add(item);
+      }
+    }
+    return validOwners.size > 0 ? Array.from(validOwners) : [...OWNERS];
+  } catch {
+    return [...OWNERS];
+  }
+}
+
+export function saveSelectionOwners(owners: Owner[]): void {
+  try {
+    const unique = Array.from(
+      new Set(owners.filter((o): o is Owner => o === 'Дима' || o === 'Аня'))
+    );
+    const toSave = unique.length > 0 ? unique : [...OWNERS];
+    localStorage.setItem(SELECTION_OWNERS_STORAGE_KEY, JSON.stringify(toSave));
+  } catch {
+    // Игнорируем ошибку квоты или недоступности localStorage
+  }
+}
+
+export function loadCollapsedTags(): NormalizedTag[] {
+  try {
+    const raw = localStorage.getItem(COLLAPSED_TAGS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+
+    const unique = new Set<NormalizedTag>();
+    for (const item of parsed) {
+      if (typeof item !== 'string') continue;
+      const trimmed = item.trim();
+      if (VALID_TAGS.has(trimmed)) {
+        unique.add(trimmed as NormalizedTag);
+      } else if (trimmed === 'Развлечения и культура') {
+        unique.add(migrateLegacyTag(trimmed).tag);
+      }
+    }
+    return Array.from(unique);
+  } catch {
+    return [];
+  }
+}
+
+export function saveCollapsedTags(tags: NormalizedTag[]): void {
+  try {
+    const unique = Array.from(
+      new Set(tags.filter((tag) => VALID_TAGS.has(tag)))
+    );
+    localStorage.setItem(COLLAPSED_TAGS_STORAGE_KEY, JSON.stringify(unique));
   } catch {
     // Игнорируем ошибку квоты или недоступности localStorage
   }

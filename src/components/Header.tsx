@@ -8,10 +8,11 @@ import {
   Store,
   WalletCards,
 } from 'lucide-react';
-import { ActiveTab, SyncStatus } from '../types';
+import { ActiveTab, PeriodMode, SyncStatus } from '../types';
 
 interface HeaderProps {
   activeTab: ActiveTab;
+  activePeriod: PeriodMode;
   onTabChange: (tab: ActiveTab) => void;
   selectedCount: number;
   hasApiKey: boolean;
@@ -106,6 +107,7 @@ function SyncStatusBadge({
 
 export function Header({
   activeTab,
+  activePeriod,
   onTabChange,
   selectedCount,
   hasApiKey,
@@ -115,6 +117,10 @@ export function Header({
   onOpenSettings,
   onOpenClearMonth,
 }: HeaderProps) {
+  const clearMonthTooltip =
+    activePeriod === 'next'
+      ? 'Очистить следующий месяц'
+      : 'Очистить текущий месяц';
   return (
     <header
       className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md"
@@ -147,9 +153,9 @@ export function Header({
             <button
               type="button"
               onClick={onOpenClearMonth}
-              title="Очистить месяц"
+              title={clearMonthTooltip}
               className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-50"
-              aria-label="Очистить месяц"
+              aria-label={clearMonthTooltip}
             >
               <RotateCcw className="h-4 w-4" />
             </button>
@@ -220,6 +226,7 @@ export function Header({
           <button
             type="button"
             onClick={onOpenClearMonth}
+            title={clearMonthTooltip}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
           >
             <RotateCcw className="h-4 w-4" />

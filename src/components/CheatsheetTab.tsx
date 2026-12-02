@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownWideNarrow,
+  CalendarClock,
   Check,
   ChevronDown,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Copy,
   Download,
   FileSpreadsheet,
@@ -11,6 +14,7 @@ import {
   Loader2,
   MessageSquarePlus,
   Pencil,
+  Pin,
   Search,
   Sparkles,
   Tags,
@@ -21,6 +25,7 @@ import {
   CustomMerchant,
   NORMALIZED_TAGS,
   NormalizedTag,
+  PeriodMode,
   TAG_EMOJI,
 } from '../types';
 import { formatPercent } from '../utils/overlap';
@@ -32,10 +37,16 @@ import {
 } from '../utils/formatChatExport';
 import { exportCashbackToExcel } from '../utils/exportExcel';
 import { exportCashbackToPdf } from '../utils/exportPdf';
+import { loadCollapsedTags, saveCollapsedTags } from '../utils/storage';
 import { MerchantMccLookup } from './MerchantMccLookup';
 
 interface CheatsheetTabProps {
   banks: Bank[];
+  period: PeriodMode;
+  onPeriodChange: (period: PeriodMode) => void;
+  nextMonthSelectedCount: number;
+  pinnedCategoryIds: string[];
+  onTogglePinCategory: (categoryId: string) => void;
   apiKey: string;
   model: string;
   customMerchants: CustomMerchant[];
@@ -54,8 +65,22 @@ interface CheatsheetTabProps {
 
 const OWNER_FILTERS: OwnerFilter[] = ['Все', 'Дима', 'Аня'];
 
+function formatBanksCountRu(count: number): string {
+  const mod100 = count % 100;
+  const mod10 = count % 10;
+  if (mod100 >= 11 && mod100 <= 19) return `${count} банков`;
+  if (mod10 === 1) return `${count} банк`;
+  if (mod10 >= 2 && mod10 <= 4) return `${count} банка`;
+  return `${count} банков`;
+}
+
 export function CheatsheetTab({
   banks,
+  period,
+  onPeriodChange,
+  nextMonthSelectedCount,
+  pinnedCategoryIds,
+  onTogglePinCategory,
   apiKey,
   model,
   customMerchants,
@@ -70,10 +95,17 @@ export function CheatsheetTab({
   const [search, setSearch] = useState('');
   const [ownerFilter, setOwnerFilter] = useState<OwnerFilter>('Все');
   const [sortMode, setSortMode] = useState<CheatsheetSortMode>('tags');
+  const [collapsedTags, setCollapsedTags] = useState<NormalizedTag[]>(() =>
+    loadCollapsedTags()
+  );
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [exportingExcel, setExportingExcel] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    saveCollapsedTags(collapsedTags);
+  }, [collapsedTags]);
 
   useEffect(() => {
     if (!exportMenuOpen) return;
@@ -141,6 +173,20 @@ export function CheatsheetTab({
     });
   }, [allSelectedEntries, ownerFilter, search]);
 
+  const pinnedSet = useMemo(
+    () => new Set(pinnedCategoryIds),
+    [pinnedCategoryIds]
+  );
+
+  const pinnedEntries = useMemo(() => {
+    return filteredEntries
+      .filter((entry) => pinnedSet.has(entry.categoryId))
+      .sort((a, b) => {
+        if (b.percent !== a.percent) return b.percent - a.percent;
+        return a.rawName.localeCompare(b.rawName, 'ru');
+      });
+  }, [filteredEntries, pinnedSet]);
+
   const groupedByTag = useMemo(() => {
     const map = new Map<NormalizedTag, CheatsheetEntry[]>();
     for (const tag of NORMALIZED_TAGS) {
@@ -152,13 +198,26 @@ export function CheatsheetTab({
       map.set(entry.tag, group);
     }
 
-    const result: Array<{ tag: NormalizedTag; items: CheatsheetEntry[] }> = [];
+    const result: Array<{
+      tag: NormalizedTag;
+      items: CheatsheetEntry[];
+      bankCount: number;
+      maxPercent: number;
+    }> = [];
     for (const tag of NORMALIZED_TAGS) {
       const items = map.get(tag);
       if (!items || items.length === 0) continue;
+      const sorted = [...items].sort((a, b) => b.percent - a.percent);
+      const bankCount = new Set(sorted.map((item) => item.bankId)).size;
+      const maxPercent = sorted.reduce(
+        (max, item) => Math.max(max, item.percent),
+        0
+      );
       result.push({
         tag,
-        items: [...items].sort((a, b) => b.percent - a.percent),
+        items: sorted,
+        bankCount,
+        maxPercent,
       });
     }
     return result;
@@ -171,9 +230,38 @@ export function CheatsheetTab({
     });
   }, [filteredEntries]);
 
+  const collapsedSet = useMemo(() => new Set(collapsedTags), [collapsedTags]);
+  const isSearchActive = search.trim().length > 0;
+  const allVisibleCollapsed =
+    groupedByTag.length > 0 &&
+    groupedByTag.every((group) => collapsedSet.has(group.tag));
+
+  const toggleGroupCollapsed = (tag: NormalizedTag) => {
+    setCollapsedTags((prev) =>
+      prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag]
+    );
+  };
+
+  const handleToggleCollapseAll = () => {
+    const visibleTags = groupedByTag.map((g) => g.tag);
+    if (visibleTags.length === 0) return;
+
+    if (allVisibleCollapsed) {
+      const visibleSet = new Set(visibleTags);
+      setCollapsedTags((prev) => prev.filter((tag) => !visibleSet.has(tag)));
+    } else {
+      setCollapsedTags((prev) => Array.from(new Set([...prev, ...visibleTags])));
+    }
+  };
+
   const handleCopyForChat = async () => {
     setExportMenuOpen(false);
-    const text = formatCheatsheetForChat(filteredEntries, sortMode, ownerFilter);
+    const text = formatCheatsheetForChat(
+      filteredEntries,
+      sortMode,
+      ownerFilter,
+      period
+    );
     if (!text) return;
 
     try {
@@ -192,7 +280,7 @@ export function CheatsheetTab({
     if (exportingExcel) return;
     setExportingExcel(true);
     try {
-      const filename = await exportCashbackToExcel(banks);
+      const filename = await exportCashbackToExcel(banks, period);
       onNotify(`Файл ${filename} скачан`, 'success');
     } catch (err) {
       const msg =
@@ -208,7 +296,7 @@ export function CheatsheetTab({
     if (exportingPdf) return;
     setExportingPdf(true);
     try {
-      const filename = await exportCashbackToPdf(banks);
+      const filename = await exportCashbackToPdf(banks, period);
       onNotify(`Файл ${filename} скачан`, 'success');
     } catch (err) {
       const msg =
@@ -223,9 +311,74 @@ export function CheatsheetTab({
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
+      {/* Компактный переключатель периода в Шпаргалке (при открытии всегда Текущий) */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200/90 bg-white px-4 py-2.5 shadow-2xs">
+        <span className="text-xs font-medium text-slate-500">
+          Период шпаргалки:
+        </span>
+
+        <div
+          className="inline-flex rounded-xl bg-slate-100 p-1"
+          role="tablist"
+          aria-label="Период шпаргалки"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={period === 'current'}
+            onClick={() => onPeriodChange('current')}
+            className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+              period === 'current'
+                ? 'bg-white text-slate-900 shadow-2xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Текущий
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={period === 'next'}
+            onClick={() => onPeriodChange('next')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition ${
+              period === 'next'
+                ? 'bg-white text-indigo-700 shadow-2xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <span>Следующий</span>
+            {nextMonthSelectedCount > 0 && (
+              <span className="rounded-full bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 tabular-nums">
+                {nextMonthSelectedCount}
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {period === 'next' && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-2.5 text-xs text-amber-900">
+          <div className="flex items-center gap-2">
+            <CalendarClock className="h-4 w-4 shrink-0 text-amber-600" />
+            <span>
+              <strong>Просмотр следующего месяца (подготовка).</strong> Категории
+              ещё не вступили в силу.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onPeriodChange('current')}
+            className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
+          >
+            К текущему
+          </button>
+        </div>
+      )}
+
       {/* Поиск магазина и MCC-кода */}
       <MerchantMccLookup
         banks={banks}
+        period={period}
         apiKey={apiKey}
         model={model}
         customMerchants={customMerchants}
@@ -242,10 +395,13 @@ export function CheatsheetTab({
             <Sparkles className="h-6 w-6" />
           </div>
           <h2 className="text-lg font-semibold text-slate-900">
-            На этот месяц пока ничего не выбрано
+            {period === 'next'
+              ? 'На следующий месяц пока ничего не выбрано'
+              : 'На этот месяц пока ничего не выбрано'}
           </h2>
           <p className="mt-1.5 text-sm text-slate-500">
-            Откройте вкладку «Выбор кэшбэка», загрузите скриншоты или добавьте категории и кликните по лучшим вариантам.
+            Откройте вкладку «Выбор кэшбэка», загрузите скриншоты или добавьте
+            категории и кликните по лучшим вариантам.
           </p>
           <button
             type="button"
@@ -370,32 +526,54 @@ export function CheatsheetTab({
                 })}
               </div>
 
-              {/* Переключатель сортировки */}
-              <div className="inline-flex rounded-xl bg-slate-100 p-1">
-                <button
-                  type="button"
-                  onClick={() => setSortMode('tags')}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    sortMode === 'tags'
-                      ? 'bg-white text-slate-900 shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Tags className="h-3.5 w-3.5" />
-                  <span>По тегам</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSortMode('percent')}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    sortMode === 'percent'
-                      ? 'bg-white text-slate-900 shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <ArrowDownWideNarrow className="h-3.5 w-3.5" />
-                  <span>По убыванию %</span>
-                </button>
+              {/* Переключатель сортировки + Свернуть все / Развернуть все */}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-xl bg-slate-100 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setSortMode('tags')}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                      sortMode === 'tags'
+                        ? 'bg-white text-slate-900 shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Tags className="h-3.5 w-3.5" />
+                    <span>По тегам</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSortMode('percent')}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                      sortMode === 'percent'
+                        ? 'bg-white text-slate-900 shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <ArrowDownWideNarrow className="h-3.5 w-3.5" />
+                    <span>По убыванию %</span>
+                  </button>
+                </div>
+
+                {sortMode === 'tags' && groupedByTag.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleToggleCollapseAll}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                  >
+                    {allVisibleCollapsed ? (
+                      <>
+                        <ChevronsUpDown className="h-3.5 w-3.5" />
+                        <span>Развернуть все</span>
+                      </>
+                    ) : (
+                      <>
+                        <ChevronsDownUp className="h-3.5 w-3.5" />
+                        <span>Свернуть все</span>
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -405,43 +583,109 @@ export function CheatsheetTab({
             <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
               По вашему запросу ничего не найдено.
             </div>
-          ) : sortMode === 'tags' ? (
+          ) : (
             <div className="space-y-4">
-              {groupedByTag.map((group) => (
-                <section
-                  key={group.tag}
-                  className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs"
-                >
-                  <div className="flex items-center gap-2 border-b border-slate-100 bg-slate-50/80 px-4 py-2.5">
-                    <span className="text-base">{TAG_EMOJI[group.tag]}</span>
-                    <h3 className="text-sm font-bold text-slate-800">
-                      {group.tag}
-                    </h3>
+              {/* Отдельный верхний блок «Закреплённые» */}
+              {pinnedEntries.length > 0 && (
+                <section className="overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-2xs">
+                  <div className="flex items-center justify-between gap-2 border-b border-amber-100 bg-amber-50/75 px-4 py-2.5">
+                    <div className="flex items-center gap-2">
+                      <Pin className="h-4 w-4 text-amber-600" />
+                      <h3 className="text-sm font-bold text-amber-950">
+                        Закреплённые
+                      </h3>
+                      <span className="rounded-full bg-amber-200/70 px-1.5 py-0.5 text-[11px] font-bold text-amber-900 tabular-nums">
+                        {pinnedEntries.length}
+                      </span>
+                    </div>
                   </div>
-                  <div className="divide-y divide-slate-100">
-                    {group.items.map((entry) => (
+                  <div className="divide-y divide-amber-100/70">
+                    {pinnedEntries.map((entry) => (
                       <CheatsheetRow
-                        key={entry.categoryId}
+                        key={`pinned-${entry.categoryId}`}
                         entry={entry}
+                        showTag
+                        isPinned
+                        onTogglePin={onTogglePinCategory}
                         onUpdateCondition={onUpdateCategoryCondition}
                       />
                     ))}
                   </div>
                 </section>
-              ))}
-            </div>
-          ) : (
-            <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs">
-              <div className="divide-y divide-slate-100">
-                {sortedByPercent.map((entry) => (
-                  <CheatsheetRow
-                    key={entry.categoryId}
-                    entry={entry}
-                    showTag
-                    onUpdateCondition={onUpdateCategoryCondition}
-                  />
-                ))}
-              </div>
+              )}
+
+              {/* Основной список */}
+              {sortMode === 'tags' ? (
+                <div className="space-y-4">
+                  {groupedByTag.map((group) => {
+                    const isCollapsed =
+                      !isSearchActive && collapsedSet.has(group.tag);
+
+                    return (
+                      <section
+                        key={group.tag}
+                        className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleGroupCollapsed(group.tag)}
+                          aria-expanded={!isCollapsed}
+                          className={`flex w-full items-center justify-between gap-3 bg-slate-50/80 px-4 py-2.5 text-left transition hover:bg-slate-100/80 ${
+                            isCollapsed ? '' : 'border-b border-slate-100'
+                          }`}
+                        >
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
+                            <ChevronDown
+                              className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${
+                                isCollapsed ? '-rotate-90' : ''
+                              }`}
+                            />
+                            <span className="text-base">
+                              {TAG_EMOJI[group.tag]}
+                            </span>
+                            <h3 className="text-sm font-bold text-slate-800">
+                              {group.tag}
+                            </h3>
+                            <span className="text-xs font-medium text-slate-500 tabular-nums">
+                              · {formatBanksCountRu(group.bankCount)} · до{' '}
+                              {formatPercent(group.maxPercent)}%
+                            </span>
+                          </div>
+                        </button>
+
+                        {!isCollapsed && (
+                          <div className="divide-y divide-slate-100">
+                            {group.items.map((entry) => (
+                              <CheatsheetRow
+                                key={entry.categoryId}
+                                entry={entry}
+                                isPinned={pinnedSet.has(entry.categoryId)}
+                                onTogglePin={onTogglePinCategory}
+                                onUpdateCondition={onUpdateCategoryCondition}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs">
+                  <div className="divide-y divide-slate-100">
+                    {sortedByPercent.map((entry) => (
+                      <CheatsheetRow
+                        key={entry.categoryId}
+                        entry={entry}
+                        showTag
+                        isPinned={pinnedSet.has(entry.categoryId)}
+                        onTogglePin={onTogglePinCategory}
+                        onUpdateCondition={onUpdateCategoryCondition}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </>
@@ -453,10 +697,14 @@ export function CheatsheetTab({
 function CheatsheetRow({
   entry,
   showTag = false,
+  isPinned = false,
+  onTogglePin,
   onUpdateCondition,
 }: {
   entry: CheatsheetEntry;
   showTag?: boolean;
+  isPinned?: boolean;
+  onTogglePin: (categoryId: string) => void;
   onUpdateCondition: (
     bankId: string,
     categoryId: string,
@@ -487,6 +735,25 @@ function CheatsheetRow({
       <div className="flex min-w-0 flex-1 items-start justify-between gap-3 sm:justify-start">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onTogglePin(entry.categoryId)}
+              aria-pressed={isPinned}
+              title={isPinned ? 'Открепить' : 'Закрепить сверху'}
+              aria-label={
+                isPinned
+                  ? `Открепить ${entry.rawName}`
+                  : `Закрепить ${entry.rawName}`
+              }
+              className={`inline-flex items-center justify-center rounded-md p-1 transition ${
+                isPinned
+                  ? 'bg-amber-100 text-amber-700 hover:bg-amber-200/80'
+                  : 'text-slate-300 hover:bg-slate-100 hover:text-slate-600'
+              }`}
+            >
+              <Pin className="h-3.5 w-3.5" />
+            </button>
+
             <span className="text-sm font-semibold text-slate-900 sm:text-base">
               {entry.rawName}
             </span>

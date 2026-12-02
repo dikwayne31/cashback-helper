@@ -1,9 +1,9 @@
 import type { TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
-import { Bank } from '../types';
+import { Bank, PeriodMode } from '../types';
 import { formatPercent } from './overlap';
 import {
-  getCurrentMonthYearRu,
   getExportFileBaseName,
+  getMonthYearRu,
   triggerBlobDownload,
 } from './exportHelpers';
 
@@ -49,9 +49,13 @@ async function getPdfMake() {
   return pdfMake;
 }
 
-export async function exportCashbackToPdf(banks: Bank[]): Promise<string> {
+export async function exportCashbackToPdf(
+  banks: Bank[],
+  period: PeriodMode = 'current'
+): Promise<string> {
   const pdfMake = await getPdfMake();
-  const monthYear = getCurrentMonthYearRu();
+  const monthYear = getMonthYearRu(period);
+  const periodSuffix = period === 'next' ? ' (следующий месяц)' : '';
 
   const rows = banks
     .flatMap((bank) =>
@@ -113,7 +117,7 @@ export async function exportCashbackToPdf(banks: Bank[]): Promise<string> {
     },
     content: [
       {
-        text: `Шпаргалка по кэшбэку — ${monthYear}`,
+        text: `Шпаргалка по кэшбэку — ${monthYear}${periodSuffix}`,
         style: 'title',
       },
       {
@@ -183,7 +187,7 @@ export async function exportCashbackToPdf(banks: Bank[]): Promise<string> {
     },
   };
 
-  const filename = `${getExportFileBaseName()}.pdf`;
+  const filename = `${getExportFileBaseName(period)}.pdf`;
   const pdfDoc = pdfMake.createPdf(docDefinition);
   const blob = await pdfDoc.getBlob();
   triggerBlobDownload(blob, filename);

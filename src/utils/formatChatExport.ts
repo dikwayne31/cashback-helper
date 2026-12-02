@@ -1,4 +1,11 @@
-import { NORMALIZED_TAGS, NormalizedTag, Owner, TAG_EMOJI } from '../types';
+import {
+  NORMALIZED_TAGS,
+  NormalizedTag,
+  Owner,
+  PeriodMode,
+  TAG_EMOJI,
+} from '../types';
+import { getMonthYearRu } from './exportHelpers';
 import { formatPercent } from './overlap';
 
 export interface CheatsheetEntry {
@@ -16,23 +23,20 @@ export interface CheatsheetEntry {
 export type CheatsheetSortMode = 'tags' | 'percent';
 export type OwnerFilter = 'Все' | Owner;
 
-function getCurrentMonthTitle(): string {
-  const formatted = new Intl.DateTimeFormat('ru-RU', {
-    month: 'long',
-    year: 'numeric',
-  }).format(new Date());
-  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
-}
-
 export function formatCheatsheetForChat(
   entries: CheatsheetEntry[],
   sortMode: CheatsheetSortMode,
-  ownerFilter: OwnerFilter
+  ownerFilter: OwnerFilter,
+  period: PeriodMode = 'current'
 ): string {
   if (entries.length === 0) return '';
 
   const ownerSuffix = ownerFilter === 'Все' ? '' : ` · ${ownerFilter}`;
-  const lines: string[] = [`💳 Кэшбэк на ${getCurrentMonthTitle()}${ownerSuffix}`, ''];
+  const periodSuffix = period === 'next' ? ' (следующий месяц)' : '';
+  const lines: string[] = [
+    `💳 Кэшбэк на ${getMonthYearRu(period)}${periodSuffix}${ownerSuffix}`,
+    '',
+  ];
 
   if (sortMode === 'tags') {
     const grouped = new Map<NormalizedTag, CheatsheetEntry[]>();

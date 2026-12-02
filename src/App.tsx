@@ -3,19 +3,27 @@ import {
   ActiveTab,
   AppSettings,
   Bank,
+  CategoriesByBank,
   CategoryItem,
   CustomMerchant,
   NormalizedTag,
   Owner,
+  PeriodMode,
   SyncStatus,
 } from './types';
 import { createDefaultBanks, createId } from './data/defaultBanks';
 import {
   loadBanks,
   loadCustomMerchants,
+  loadNextMonthCategories,
+  loadNextMonthPinnedIds,
+  loadPinnedCategoryIds,
   loadSettings,
   saveBanks,
   saveCustomMerchants,
+  saveNextMonthCategories,
+  saveNextMonthPinnedIds,
+  savePinnedCategoryIds,
   saveSettings,
 } from './utils/storage';
 import { normalizeName } from './utils/overlap';
@@ -40,13 +48,41 @@ interface ToastState {
   tone: 'info' | 'warning' | 'success';
 }
 
+function getBanksForPeriod(
+  banks: Bank[],
+  nextMonthCategoriesByBank: CategoriesByBank,
+  period: PeriodMode
+): Bank[] {
+  if (period === 'current') {
+    return banks;
+  }
+  return banks.map((bank) => ({
+    ...bank,
+    categories: nextMonthCategoriesByBank[bank.id] ?? [],
+  }));
+}
+
 export function App() {
   const [banks, setBanks] = useState<Bank[]>(() => loadBanks());
+  const [nextMonthCategoriesByBank, setNextMonthCategoriesByBank] =
+    useState<CategoriesByBank>(() =>
+      loadNextMonthCategories(new Set(banks.map((b) => b.id)))
+    );
+  const [pinnedCategoryIds, setPinnedCategoryIds] = useState<string[]>(() =>
+    loadPinnedCategoryIds()
+  );
+  const [nextMonthPinnedIds, setNextMonthPinnedIds] = useState<string[]>(() =>
+    loadNextMonthPinnedIds()
+  );
   const [customMerchants, setCustomMerchants] = useState<CustomMerchant[]>(() =>
     loadCustomMerchants()
   );
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
   const [activeTab, setActiveTab] = useState<ActiveTab>('selection');
+  const [selectionPeriod, setSelectionPeriod] = useState<PeriodMode>('current');
+  // По умолчанию при открытии приложения «Шпаргалка» всегда показывает Текущий месяц
+  const [cheatsheetPeriod, setCheatsheetPeriod] =
+    useState<PeriodMode>('current');
 
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(() =>
     hasSupabaseConfig(settings.supabaseUrl, settings.supabaseAnonKey)
@@ -61,6 +97,7 @@ export function App() {
   const [clearMonthOpen, setClearMonthOpen] = useState(false);
   const [resetSelectionOpen, setResetSelectionOpen] = useState(false);
   const [resetBanksOpen, setResetBanksOpen] = useState(false);
+  const [promoteNextMonthOpen, setPromoteNextMonthOpen] = useState(false);
 
   const [bankModalState, setBankModalState] = useState<{
     open: boolean;
@@ -74,13 +111,20 @@ export function App() {
     open: boolean;
     bank: Bank | null;
     editingCategory: CategoryItem | null;
-  }>({ open: false, bank: null, editingCategory: null });
+    period: PeriodMode;
+  }>({ open: false, bank: null, editingCategory: null, period: 'current' });
 
   const [toast, setToast] = useState<ToastState | null>(null);
 
   // Refs для защиты от лишних циклов и гонок синхронизации
   const banksRef = useRef(banks);
   banksRef.current = banks;
+  const nextMonthCategoriesRef = useRef(nextMonthCategoriesByBank);
+  nextMonthCategoriesRef.current = nextMonthCategoriesByBank;
+  const pinnedCategoryIdsRef = useRef(pinnedCategoryIds);
+  pinnedCategoryIdsRef.current = pinnedCategoryIds;
+  const nextMonthPinnedIdsRef = useRef(nextMonthPinnedIds);
+  nextMonthPinnedIdsRef.current = nextMonthPinnedIds;
   const customMerchantsRef = useRef(customMerchants);
   customMerchantsRef.current = customMerchants;
   const settingsRef = useRef(settings);
@@ -129,6 +173,9 @@ export function App() {
         }
         setBanks(result.banks);
         setCustomMerchants(result.customMerchants);
+        setPinnedCategoryIds(result.pinnedCategoryIds);
+        setNextMonthCategoriesByBank(result.nextMonthCategoriesByBank);
+        setNextMonthPinnedIds(result.nextMonthPinnedIds);
         pendingPushRef.current = false;
         setSyncStatus('synced');
       } else if (!result.exists && seedIfEmpty) {
@@ -136,7 +183,10 @@ export function App() {
           supabaseUrl,
           supabaseAnonKey,
           banksRef.current,
-          customMerchantsRef.current
+          customMerchantsRef.current,
+          pinnedCategoryIdsRef.current,
+          nextMonthCategoriesRef.current,
+          nextMonthPinnedIdsRef.current
         );
         pendingPushRef.current = false;
         setSyncStatus('synced');
@@ -154,7 +204,13 @@ export function App() {
   }, []);
 
   const pushToCloud = useCallback(
-    async (dataToSave: Bank[], merchantsToSave: CustomMerchant[]) => {
+    async (
+      dataToSave: Bank[],
+      merchantsToSave: CustomMerchant[],
+      pinnedToSave: string[],
+      nextMonthToSave: CategoriesByBank,
+      nextMonthPinnedToSave: string[]
+    ) => {
       const { supabaseUrl, supabaseAnonKey } = settingsRef.current;
       if (!hasSupabaseConfig(supabaseUrl, supabaseAnonKey)) {
         setSyncStatus('unconfigured');
@@ -175,7 +231,10 @@ export function App() {
           supabaseUrl,
           supabaseAnonKey,
           dataToSave,
-          merchantsToSave
+          merchantsToSave,
+          pinnedToSave,
+          nextMonthToSave,
+          nextMonthPinnedToSave
         );
         pendingPushRef.current = false;
         setSyncStatus('synced');
@@ -203,10 +262,13 @@ export function App() {
     void pullFromCloud(true);
   }, [settings, pullFromCloud]);
 
-  // Локальное сохранение + отложенная на 500 мс отправка в Supabase при любом изменении banks или customMerchants
+  // Локальное сохранение + отложенная на 500 мс отправка в Supabase при изменении синхронизируемых данных
   useEffect(() => {
     saveBanks(banks);
     saveCustomMerchants(customMerchants);
+    savePinnedCategoryIds(pinnedCategoryIds);
+    saveNextMonthCategories(nextMonthCategoriesByBank);
+    saveNextMonthPinnedIds(nextMonthPinnedIds);
 
     if (!isInitialPullDoneRef.current) {
       return;
@@ -236,25 +298,54 @@ export function App() {
 
     debounceTimerRef.current = window.setTimeout(() => {
       debounceTimerRef.current = null;
-      void pushToCloud(banksRef.current, customMerchantsRef.current);
+      void pushToCloud(
+        banksRef.current,
+        customMerchantsRef.current,
+        pinnedCategoryIdsRef.current,
+        nextMonthCategoriesRef.current,
+        nextMonthPinnedIdsRef.current
+      );
     }, 500);
-  }, [banks, customMerchants, pushToCloud]);
+  }, [
+    banks,
+    customMerchants,
+    pinnedCategoryIds,
+    nextMonthCategoriesByBank,
+    nextMonthPinnedIds,
+    pushToCloud,
+  ]);
 
   // Отслеживание состояния сети и возврата в приложение (PWA / мобильные вкладки)
   useEffect(() => {
     const handleOffline = () => {
-      if (hasSupabaseConfig(settingsRef.current.supabaseUrl, settingsRef.current.supabaseAnonKey)) {
+      if (
+        hasSupabaseConfig(
+          settingsRef.current.supabaseUrl,
+          settingsRef.current.supabaseAnonKey
+        )
+      ) {
         setSyncStatus('offline');
         setSyncError('Нет подключения к интернету');
       }
     };
 
     const handleOnline = () => {
-      if (!hasSupabaseConfig(settingsRef.current.supabaseUrl, settingsRef.current.supabaseAnonKey)) {
+      if (
+        !hasSupabaseConfig(
+          settingsRef.current.supabaseUrl,
+          settingsRef.current.supabaseAnonKey
+        )
+      ) {
         return;
       }
       if (pendingPushRef.current) {
-        void pushToCloud(banksRef.current, customMerchantsRef.current);
+        void pushToCloud(
+          banksRef.current,
+          customMerchantsRef.current,
+          pinnedCategoryIdsRef.current,
+          nextMonthCategoriesRef.current,
+          nextMonthPinnedIdsRef.current
+        );
       } else {
         void pullFromCloud(false);
       }
@@ -262,12 +353,23 @@ export function App() {
 
     const handleVisibilityChange = () => {
       if (document.visibilityState !== 'visible') return;
-      if (!hasSupabaseConfig(settingsRef.current.supabaseUrl, settingsRef.current.supabaseAnonKey)) {
+      if (
+        !hasSupabaseConfig(
+          settingsRef.current.supabaseUrl,
+          settingsRef.current.supabaseAnonKey
+        )
+      ) {
         return;
       }
       if (typeof navigator !== 'undefined' && !navigator.onLine) return;
       if (pendingPushRef.current) {
-        void pushToCloud(banksRef.current, customMerchantsRef.current);
+        void pushToCloud(
+          banksRef.current,
+          customMerchantsRef.current,
+          pinnedCategoryIdsRef.current,
+          nextMonthCategoriesRef.current,
+          nextMonthPinnedIdsRef.current
+        );
       } else if (debounceTimerRef.current === null) {
         void pullFromCloud(false);
       }
@@ -293,45 +395,121 @@ export function App() {
       return;
     }
     if (pendingPushRef.current) {
-      void pushToCloud(banksRef.current, customMerchantsRef.current);
+      void pushToCloud(
+        banksRef.current,
+        customMerchantsRef.current,
+        pinnedCategoryIdsRef.current,
+        nextMonthCategoriesRef.current,
+        nextMonthPinnedIdsRef.current
+      );
     } else {
       void pullFromCloud(true);
     }
   };
 
-  const totalSelectedCount = useMemo(
+  const selectionBanks = useMemo(
+    () => getBanksForPeriod(banks, nextMonthCategoriesByBank, selectionPeriod),
+    [banks, nextMonthCategoriesByBank, selectionPeriod]
+  );
+
+  const cheatsheetBanks = useMemo(
+    () => getBanksForPeriod(banks, nextMonthCategoriesByBank, cheatsheetPeriod),
+    [banks, nextMonthCategoriesByBank, cheatsheetPeriod]
+  );
+
+  const nextMonthCategoriesCount = useMemo(
     () =>
-      banks.reduce(
+      Object.values(nextMonthCategoriesByBank).reduce(
+        (sum, list) => sum + list.length,
+        0
+      ),
+    [nextMonthCategoriesByBank]
+  );
+
+  const nextMonthSelectedCount = useMemo(
+    () =>
+      Object.values(nextMonthCategoriesByBank).reduce(
+        (sum, list) => sum + list.filter((c) => c.selected).length,
+        0
+      ),
+    [nextMonthCategoriesByBank]
+  );
+
+  const cheatsheetSelectedCount = useMemo(
+    () =>
+      cheatsheetBanks.reduce(
         (sum, bank) => sum + bank.categories.filter((c) => c.selected).length,
         0
       ),
-    [banks]
+    [cheatsheetBanks]
   );
 
+  const selectionSelectedCount = useMemo(
+    () =>
+      selectionBanks.reduce(
+        (sum, bank) => sum + bank.categories.filter((c) => c.selected).length,
+        0
+      ),
+    [selectionBanks]
+  );
+
+  const activePeriod: PeriodMode =
+    activeTab === 'selection' ? selectionPeriod : cheatsheetPeriod;
+
+  const updateBankCategoriesInPeriod = (
+    period: PeriodMode,
+    bankId: string,
+    updater: (prevCategories: CategoryItem[], bank: Bank) => CategoryItem[]
+  ) => {
+    const bankMeta = banksRef.current.find((b) => b.id === bankId);
+    if (!bankMeta) return;
+
+    if (period === 'current') {
+      setBanks((prev) =>
+        prev.map((bank) =>
+          bank.id === bankId
+            ? { ...bank, categories: updater(bank.categories, bank) }
+            : bank
+        )
+      );
+      return;
+    }
+
+    setNextMonthCategoriesByBank((prev) => {
+      const currentList = prev[bankId] ?? [];
+      const nextList = updater(currentList, bankMeta);
+      const nextMap: CategoriesByBank = { ...prev };
+      if (nextList.length > 0) {
+        nextMap[bankId] = nextList;
+      } else {
+        delete nextMap[bankId];
+      }
+      return nextMap;
+    });
+  };
+
   const handleToggleCategory = (bankId: string, categoryId: string) => {
-    setBanks((prev) =>
-      prev.map((bank) => {
-        if (bank.id !== bankId) return bank;
-        const target = bank.categories.find((c) => c.id === categoryId);
-        if (!target) return bank;
+    const targetBank = selectionBanks.find((b) => b.id === bankId);
+    if (!targetBank) return;
+    const target = targetBank.categories.find((c) => c.id === categoryId);
+    if (!target) return;
 
-        const nextSelected = !target.selected;
-        const currentSelectedCount = bank.categories.filter((c) => c.selected).length;
+    const nextSelected = !target.selected;
+    const currentSelectedCount = targetBank.categories.filter(
+      (c) => c.selected
+    ).length;
 
-        if (nextSelected && currentSelectedCount >= bank.limit) {
-          notify(
-            `У банка «${bank.name}» уже выбран лимит (${bank.limit}) — категория добавлена сверх лимита`,
-            'warning'
-          );
-        }
+    if (nextSelected && currentSelectedCount >= targetBank.limit) {
+      notify(
+        `У банка «${targetBank.name}» уже выбран лимит (${targetBank.limit}) — категория добавлена сверх лимита`,
+        'warning'
+      );
+    }
 
-        return {
-          ...bank,
-          categories: bank.categories.map((cat) =>
-            cat.id === categoryId ? { ...cat, selected: nextSelected } : cat
-          ),
-        };
-      })
+    updateBankCategoriesInPeriod(selectionPeriod, bankId, (cats) =>
+      cats.map((cat) =>
+        cat.id === categoryId ? { ...cat, selected: nextSelected } : cat
+      )
     );
   };
 
@@ -340,6 +518,7 @@ export function App() {
     owner: Owner;
     limit: number;
     note: string;
+    hasCreditCard: boolean;
   }) => {
     if (bankModalState.editingBank) {
       const targetId = bankModalState.editingBank.id;
@@ -361,7 +540,29 @@ export function App() {
 
   const handleConfirmDeleteBank = () => {
     if (!bankToDelete) return;
+    const removedCurrentIds = new Set(bankToDelete.categories.map((c) => c.id));
+    const removedNextIds = new Set(
+      (nextMonthCategoriesByBank[bankToDelete.id] ?? []).map((c) => c.id)
+    );
+
     setBanks((prev) => prev.filter((b) => b.id !== bankToDelete.id));
+    setNextMonthCategoriesByBank((prev) => {
+      if (!(bankToDelete.id in prev)) return prev;
+      const next = { ...prev };
+      delete next[bankToDelete.id];
+      return next;
+    });
+    if (removedCurrentIds.size > 0) {
+      setPinnedCategoryIds((prev) =>
+        prev.filter((id) => !removedCurrentIds.has(id))
+      );
+    }
+    if (removedNextIds.size > 0) {
+      setNextMonthPinnedIds((prev) =>
+        prev.filter((id) => !removedNextIds.has(id))
+      );
+    }
+
     notify(`Банк «${bankToDelete.name}» удалён`, 'info');
     setBankToDelete(null);
   };
@@ -376,32 +577,26 @@ export function App() {
     if (!targetBank) return;
 
     const cleanCondition = data.condition?.trim();
+    const targetPeriod = categoryModalState.period;
 
     if (categoryModalState.editingCategory) {
       const catId = categoryModalState.editingCategory.id;
-      setBanks((prev) =>
-        prev.map((bank) =>
-          bank.id === targetBank.id
-            ? {
-                ...bank,
-                categories: bank.categories.map((cat) => {
-                  if (cat.id !== catId) return cat;
-                  const nextCat: CategoryItem = {
-                    ...cat,
-                    rawName: data.rawName,
-                    percent: data.percent,
-                    tag: data.tag,
-                  };
-                  if (cleanCondition) {
-                    nextCat.condition = cleanCondition;
-                  } else {
-                    delete nextCat.condition;
-                  }
-                  return nextCat;
-                }),
-              }
-            : bank
-        )
+      updateBankCategoriesInPeriod(targetPeriod, targetBank.id, (cats) =>
+        cats.map((cat) => {
+          if (cat.id !== catId) return cat;
+          const nextCat: CategoryItem = {
+            ...cat,
+            rawName: data.rawName,
+            percent: data.percent,
+            tag: data.tag,
+          };
+          if (cleanCondition) {
+            nextCat.condition = cleanCondition;
+          } else {
+            delete nextCat.condition;
+          }
+          return nextCat;
+        })
       );
     } else {
       const newCat: CategoryItem = {
@@ -412,15 +607,17 @@ export function App() {
         selected: false,
         ...(cleanCondition ? { condition: cleanCondition } : {}),
       };
-      setBanks((prev) =>
-        prev.map((bank) =>
-          bank.id === targetBank.id
-            ? { ...bank, categories: [...bank.categories, newCat] }
-            : bank
-        )
-      );
+      updateBankCategoriesInPeriod(targetPeriod, targetBank.id, (cats) => [
+        ...cats,
+        newCat,
+      ]);
     }
-    setCategoryModalState({ open: false, bank: null, editingCategory: null });
+    setCategoryModalState({
+      open: false,
+      bank: null,
+      editingCategory: null,
+      period: 'current',
+    });
   };
 
   const handleUpdateCategoryCondition = (
@@ -429,24 +626,17 @@ export function App() {
     condition: string
   ) => {
     const trimmed = condition.trim();
-    setBanks((prev) =>
-      prev.map((bank) =>
-        bank.id === bankId
-          ? {
-              ...bank,
-              categories: bank.categories.map((cat) => {
-                if (cat.id !== categoryId) return cat;
-                const nextCat: CategoryItem = { ...cat };
-                if (trimmed) {
-                  nextCat.condition = trimmed;
-                } else {
-                  delete nextCat.condition;
-                }
-                return nextCat;
-              }),
-            }
-          : bank
-      )
+    updateBankCategoriesInPeriod(cheatsheetPeriod, bankId, (cats) =>
+      cats.map((cat) => {
+        if (cat.id !== categoryId) return cat;
+        const nextCat: CategoryItem = { ...cat };
+        if (trimmed) {
+          nextCat.condition = trimmed;
+        } else {
+          delete nextCat.condition;
+        }
+        return nextCat;
+      })
     );
     notify(
       trimmed ? 'Условие категории сохранено' : 'Условие категории удалено',
@@ -454,13 +644,38 @@ export function App() {
     );
   };
 
+  const handleTogglePinCategory = (categoryId: string) => {
+    const toggle = (prev: string[]) =>
+      prev.includes(categoryId)
+        ? prev.filter((id) => id !== categoryId)
+        : [...prev, categoryId];
+
+    if (cheatsheetPeriod === 'current') {
+      setPinnedCategoryIds(toggle);
+    } else {
+      setNextMonthPinnedIds(toggle);
+    }
+  };
+
   const handleAutoSelect = () => {
-    const nextBanks = autoSelectCategories(banks);
+    const nextBanks = autoSelectCategories(selectionBanks);
     const chosenCount = nextBanks.reduce(
       (sum, b) => sum + b.categories.filter((c) => c.selected).length,
       0
     );
-    setBanks(nextBanks);
+
+    if (selectionPeriod === 'current') {
+      setBanks(nextBanks);
+    } else {
+      const nextMap: CategoriesByBank = {};
+      for (const bank of nextBanks) {
+        if (bank.categories.length > 0) {
+          nextMap[bank.id] = bank.categories;
+        }
+      }
+      setNextMonthCategoriesByBank(nextMap);
+    }
+
     notify(
       chosenCount > 0
         ? `Автоподбор завершён: выбрано категорий — ${chosenCount}`
@@ -470,17 +685,30 @@ export function App() {
   };
 
   const handleResetSelectionClick = () => {
-    if (totalSelectedCount === 0) return;
+    if (selectionSelectedCount === 0) return;
     setResetSelectionOpen(true);
   };
 
   const handleConfirmResetSelection = () => {
-    setBanks((prev) =>
-      prev.map((bank) => ({
-        ...bank,
-        categories: bank.categories.map((cat) => ({ ...cat, selected: false })),
-      }))
-    );
+    if (selectionPeriod === 'current') {
+      setBanks((prev) =>
+        prev.map((bank) => ({
+          ...bank,
+          categories: bank.categories.map((cat) => ({
+            ...cat,
+            selected: false,
+          })),
+        }))
+      );
+    } else {
+      setNextMonthCategoriesByBank((prev) => {
+        const nextMap: CategoriesByBank = {};
+        for (const [bankId, list] of Object.entries(prev)) {
+          nextMap[bankId] = list.map((cat) => ({ ...cat, selected: false }));
+        }
+        return nextMap;
+      });
+    }
     setResetSelectionOpen(false);
     notify('Выбор категорий сброшен', 'info');
   };
@@ -504,29 +732,31 @@ export function App() {
   };
 
   const handleDeleteCategory = (bankId: string, categoryId: string) => {
-    setBanks((prev) =>
-      prev.map((bank) =>
-        bank.id === bankId
-          ? {
-              ...bank,
-              categories: bank.categories.filter((cat) => cat.id !== categoryId),
-            }
-          : bank
-      )
+    updateBankCategoriesInPeriod(selectionPeriod, bankId, (cats) =>
+      cats.filter((cat) => cat.id !== categoryId)
     );
+    if (selectionPeriod === 'current') {
+      setPinnedCategoryIds((prev) => prev.filter((id) => id !== categoryId));
+    } else {
+      setNextMonthPinnedIds((prev) => prev.filter((id) => id !== categoryId));
+    }
   };
 
   const handleAddRecognizedCategories = (
     bankId: string,
-    recognized: RecognizedCategory[]
+    recognized: RecognizedCategory[],
+    period: PeriodMode
   ): number => {
-    const targetBank = banks.find((b) => b.id === bankId);
-    if (!targetBank) return 0;
+    const targetList =
+      period === 'current'
+        ? banksRef.current.find((b) => b.id === bankId)?.categories
+        : nextMonthCategoriesRef.current[bankId] ?? [];
 
+    if (period === 'current' && !targetList) return 0;
+
+    const existingList = targetList ?? [];
     const existingKeys = new Set(
-      targetBank.categories.map(
-        (c) => `${normalizeName(c.rawName)}::${c.percent}`
-      )
+      existingList.map((c) => `${normalizeName(c.rawName)}::${c.percent}`)
     );
     const additions: CategoryItem[] = [];
     for (const item of recognized) {
@@ -545,30 +775,62 @@ export function App() {
 
     if (additions.length === 0) return 0;
 
-    setBanks((prev) =>
-      prev.map((bank) =>
-        bank.id === bankId
-          ? { ...bank, categories: [...bank.categories, ...additions] }
-          : bank
-      )
-    );
+    updateBankCategoriesInPeriod(period, bankId, (cats) => [
+      ...cats,
+      ...additions,
+    ]);
 
     return additions.length;
   };
 
   const handleConfirmClearMonth = () => {
+    if (activePeriod === 'current') {
+      setBanks((prev) =>
+        prev.map((bank) => ({
+          ...bank,
+          categories: [],
+        }))
+      );
+      setPinnedCategoryIds([]);
+      notify(
+        'Категории текущего месяца очищены, банки и следующий месяц сохранены',
+        'info'
+      );
+    } else {
+      setNextMonthCategoriesByBank({});
+      setNextMonthPinnedIds([]);
+      notify(
+        'Категории следующего месяца очищены, текущий месяц не затронут',
+        'info'
+      );
+    }
+    setClearMonthOpen(false);
+  };
+
+  const handleConfirmPromoteNextMonth = () => {
     setBanks((prev) =>
       prev.map((bank) => ({
         ...bank,
-        categories: [],
+        categories: nextMonthCategoriesByBank[bank.id] ?? [],
       }))
     );
-    setClearMonthOpen(false);
-    notify('Категории месяца очищены, банки и заметки сохранены', 'info');
+    setPinnedCategoryIds(nextMonthPinnedIds);
+    setNextMonthCategoriesByBank({});
+    setNextMonthPinnedIds([]);
+    setSelectionPeriod('current');
+    setCheatsheetPeriod('current');
+    setPromoteNextMonthOpen(false);
+    notify(
+      'Категории следующего месяца перенесены в «Текущий месяц»',
+      'success'
+    );
   };
 
   const handleConfirmResetBanks = () => {
     setBanks(createDefaultBanks());
+    setPinnedCategoryIds([]);
+    setNextMonthCategoriesByBank({});
+    setNextMonthPinnedIds([]);
     setResetBanksOpen(false);
     notify('Справочник банков восстановлен по умолчанию', 'info');
   };
@@ -577,8 +839,9 @@ export function App() {
     <div className="min-h-screen bg-slate-50 pb-12 text-slate-900">
       <Header
         activeTab={activeTab}
+        activePeriod={activePeriod}
         onTabChange={setActiveTab}
-        selectedCount={totalSelectedCount}
+        selectedCount={cheatsheetSelectedCount}
         hasApiKey={Boolean(settings.geminiApiKey.trim())}
         syncStatus={syncStatus}
         syncError={syncError}
@@ -590,20 +853,30 @@ export function App() {
       <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
         {activeTab === 'selection' ? (
           <SelectionTab
-            banks={banks}
+            banks={selectionBanks}
+            period={selectionPeriod}
+            onPeriodChange={setSelectionPeriod}
+            nextMonthCategoriesCount={nextMonthCategoriesCount}
             apiKey={settings.geminiApiKey}
             model={settings.geminiModel}
             onToggleCategory={handleToggleCategory}
             onAutoSelectClick={handleAutoSelect}
             onResetSelectionClick={handleResetSelectionClick}
+            onPromoteNextMonthClick={() => setPromoteNextMonthOpen(true)}
             onAddCategoryClick={(bank) =>
-              setCategoryModalState({ open: true, bank, editingCategory: null })
+              setCategoryModalState({
+                open: true,
+                bank,
+                editingCategory: null,
+                period: selectionPeriod,
+              })
             }
             onEditCategoryClick={(bank, category) =>
               setCategoryModalState({
                 open: true,
                 bank,
                 editingCategory: category,
+                period: selectionPeriod,
               })
             }
             onDeleteCategory={handleDeleteCategory}
@@ -628,11 +901,23 @@ export function App() {
           />
         ) : (
           <CheatsheetTab
-            banks={banks}
+            banks={cheatsheetBanks}
+            period={cheatsheetPeriod}
+            onPeriodChange={setCheatsheetPeriod}
+            nextMonthSelectedCount={nextMonthSelectedCount}
+            pinnedCategoryIds={
+              cheatsheetPeriod === 'current'
+                ? pinnedCategoryIds
+                : nextMonthPinnedIds
+            }
+            onTogglePinCategory={handleTogglePinCategory}
             apiKey={settings.geminiApiKey}
             model={settings.geminiModel}
             customMerchants={customMerchants}
-            onGoToSelection={() => setActiveTab('selection')}
+            onGoToSelection={() => {
+              setSelectionPeriod(cheatsheetPeriod);
+              setActiveTab('selection');
+            }}
             onUpdateCategoryCondition={handleUpdateCategoryCondition}
             onAddCustomMerchant={handleAddCustomMerchant}
             onUpdateCustomMerchant={handleUpdateCustomMerchant}
@@ -676,7 +961,11 @@ export function App() {
         defaultOwner={bankModalState.defaultOwner}
         onSave={handleSaveBank}
         onClose={() =>
-          setBankModalState((prev) => ({ ...prev, open: false, editingBank: null }))
+          setBankModalState((prev) => ({
+            ...prev,
+            open: false,
+            editingBank: null,
+          }))
         }
       />
 
@@ -690,24 +979,53 @@ export function App() {
         editingCategory={categoryModalState.editingCategory}
         onSave={handleSaveCategory}
         onClose={() =>
-          setCategoryModalState({ open: false, bank: null, editingCategory: null })
+          setCategoryModalState({
+            open: false,
+            bank: null,
+            editingCategory: null,
+            period: 'current',
+          })
         }
       />
 
       <ConfirmModal
         isOpen={clearMonthOpen}
-        title="Очистить категории месяца?"
-        description="Все распознанные, добавленные и выбранные категории во всех банках будут удалены. Список банков, их лимиты и заметки сохранятся."
-        confirmLabel="Очистить месяц"
+        title={
+          activePeriod === 'next'
+            ? 'Очистить категории следующего месяца?'
+            : 'Очистить категории текущего месяца?'
+        }
+        description={
+          activePeriod === 'next'
+            ? 'Будут удалены все категории и закрепления только из «Следующего месяца». Текущая шпаргалка, список банков и их заметки полностью сохранятся.'
+            : 'Все распознанные, добавленные и выбранные категории текущего месяца во всех банках будут удалены. Список банков, их заметки и подготовка следующего месяца сохранятся.'
+        }
+        confirmLabel={
+          activePeriod === 'next'
+            ? 'Очистить следующий месяц'
+            : 'Очистить текущий месяц'
+        }
         variant="danger"
         onConfirm={handleConfirmClearMonth}
         onCancel={() => setClearMonthOpen(false)}
       />
 
       <ConfirmModal
+        isOpen={promoteNextMonthOpen}
+        title="Сделать следующий месяц текущим?"
+        description="Все категории и закрепления из «Следующего месяца» заменят «Текущий месяц», а список «Следующего месяца» будет очищен. Список банков, лимиты и заметки останутся без изменений."
+        confirmLabel="Перенести в текущий"
+        variant="warning"
+        onConfirm={handleConfirmPromoteNextMonth}
+        onCancel={() => setPromoteNextMonthOpen(false)}
+      />
+
+      <ConfirmModal
         isOpen={resetSelectionOpen}
         title="Сбросить выбранные категории?"
-        description={`Будет снято выделение со всех выбранных категорий (${totalSelectedCount}). Сами категории и банки останутся в списке.`}
+        description={`Будет снято выделение со всех выбранных категорий (${selectionSelectedCount}) в периоде «${
+          selectionPeriod === 'next' ? 'Следующий месяц' : 'Текущий месяц'
+        }». Сами категории и банки останутся в списке.`}
         confirmLabel="Сбросить выбор"
         variant="warning"
         onConfirm={handleConfirmResetSelection}
@@ -717,7 +1035,7 @@ export function App() {
       <ConfirmModal
         isOpen={Boolean(bankToDelete)}
         title={`Удалить банк «${bankToDelete?.name ?? ''}»?`}
-        description="Банк и все его категории на этот месяц будут удалены из списка."
+        description="Банк и все его категории (в текущем и следующем месяце) будут удалены из списка."
         confirmLabel="Удалить"
         variant="danger"
         onConfirm={handleConfirmDeleteBank}

@@ -312,13 +312,18 @@ export function SettingsModal({
                             className="flex items-center justify-between gap-3 px-3 py-2"
                           >
                             <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
                                 <span className="truncate text-sm font-medium text-slate-900">
                                   {bank.name}
                                 </span>
                                 <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600 tabular-nums">
                                   лимит {bank.limit}
                                 </span>
+                                {bank.hasCreditCard && (
+                                  <span className="shrink-0 rounded-md bg-violet-50 px-1.5 py-0.5 text-xs font-medium text-violet-700 ring-1 ring-violet-200/80">
+                                    Кредитка
+                                  </span>
+                                )}
                               </div>
                               {bank.note && (
                                 <p className="mt-0.5 truncate text-xs text-slate-500">

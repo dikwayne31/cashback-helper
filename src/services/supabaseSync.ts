@@ -1,8 +1,10 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { Bank, CustomMerchant } from '../types';
+import { Bank, CategoriesByBank, CustomMerchant } from '../types';
 import {
   sanitizeBanksListWithMeta,
+  sanitizeCategoriesByBankWithMeta,
   sanitizeCustomMerchantsListWithMeta,
+  sanitizeStringArray,
 } from '../utils/storage';
 
 const APP_STATE_TABLE = 'app_state';
@@ -11,6 +13,9 @@ const APP_STATE_ROW_ID = 'main';
 export interface CloudAppPayload {
   banks: Bank[];
   customMerchants?: CustomMerchant[];
+  pinnedCategoryIds?: string[];
+  nextMonthCategoriesByBank?: CategoriesByBank;
+  nextMonthPinnedIds?: string[];
   updatedAt: string;
 }
 
@@ -62,6 +67,9 @@ export async function fetchCloudBanks(
   exists: boolean;
   banks: Bank[] | null;
   customMerchants: CustomMerchant[];
+  pinnedCategoryIds: string[];
+  nextMonthCategoriesByBank: CategoriesByBank;
+  nextMonthPinnedIds: string[];
   migrated: boolean;
 }> {
   const client = getSupabaseClient(url, anonKey);
@@ -80,7 +88,15 @@ export async function fetchCloudBanks(
   }
 
   if (!data) {
-    return { exists: false, banks: null, customMerchants: [], migrated: false };
+    return {
+      exists: false,
+      banks: null,
+      customMerchants: [],
+      pinnedCategoryIds: [],
+      nextMonthCategoriesByBank: {},
+      nextMonthPinnedIds: [],
+      migrated: false,
+    };
   }
 
   const rawPayload = (data as { payload?: unknown }).payload;
@@ -90,30 +106,64 @@ export async function fetchCloudBanks(
       exists: true,
       banks: banksRes.banks,
       customMerchants: [],
+      pinnedCategoryIds: [],
+      nextMonthCategoriesByBank: {},
+      nextMonthPinnedIds: [],
       migrated: banksRes.migrated,
     };
   }
 
   if (rawPayload && typeof rawPayload === 'object') {
-    const obj = rawPayload as { banks?: unknown; customMerchants?: unknown };
+    const obj = rawPayload as {
+      banks?: unknown;
+      customMerchants?: unknown;
+      pinnedCategoryIds?: unknown;
+      nextMonthCategoriesByBank?: unknown;
+      nextMonthPinnedIds?: unknown;
+    };
     const banksRes = sanitizeBanksListWithMeta(obj.banks);
     const merchantsRes = sanitizeCustomMerchantsListWithMeta(obj.customMerchants);
+    const validBankIds = banksRes.banks
+      ? new Set(banksRes.banks.map((b) => b.id))
+      : undefined;
+    const nextMonthRes = sanitizeCategoriesByBankWithMeta(
+      obj.nextMonthCategoriesByBank,
+      validBankIds
+    );
+    const pinnedCategoryIds = sanitizeStringArray(obj.pinnedCategoryIds);
+    const nextMonthPinnedIds = sanitizeStringArray(obj.nextMonthPinnedIds);
+
     return {
       exists: true,
       banks: banksRes.banks,
       customMerchants: merchantsRes.merchants,
-      migrated: banksRes.migrated || merchantsRes.migrated,
+      pinnedCategoryIds,
+      nextMonthCategoriesByBank: nextMonthRes.map,
+      nextMonthPinnedIds,
+      migrated:
+        banksRes.migrated || merchantsRes.migrated || nextMonthRes.migrated,
     };
   }
 
-  return { exists: true, banks: null, customMerchants: [], migrated: false };
+  return {
+    exists: true,
+    banks: null,
+    customMerchants: [],
+    pinnedCategoryIds: [],
+    nextMonthCategoriesByBank: {},
+    nextMonthPinnedIds: [],
+    migrated: false,
+  };
 }
 
 export async function saveCloudBanks(
   url: string,
   anonKey: string,
   banks: Bank[],
-  customMerchants: CustomMerchant[] = []
+  customMerchants: CustomMerchant[] = [],
+  pinnedCategoryIds: string[] = [],
+  nextMonthCategoriesByBank: CategoriesByBank = {},
+  nextMonthPinnedIds: string[] = []
 ): Promise<void> {
   const client = getSupabaseClient(url, anonKey);
   if (!client) {
@@ -123,6 +173,9 @@ export async function saveCloudBanks(
   const payload: CloudAppPayload = {
     banks,
     customMerchants,
+    pinnedCategoryIds,
+    nextMonthCategoriesByBank,
+    nextMonthPinnedIds,
     updatedAt: new Date().toISOString(),
   };
 

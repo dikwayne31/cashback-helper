@@ -3,6 +3,7 @@ import {
   AlertCircle,
   AlertTriangle,
   Check,
+  CreditCard,
   ImagePlus,
   Info,
   Loader2,
@@ -13,7 +14,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { Bank, CategoryItem, TAG_EMOJI } from '../types';
+import { Bank, CategoryItem, PeriodMode, TAG_EMOJI } from '../types';
 import { formatPercent, getOverlapInfo } from '../utils/overlap';
 import {
   RecognizedCategory,
@@ -23,6 +24,7 @@ import {
 interface BankCardProps {
   bank: Bank;
   allBanks: Bank[];
+  period: PeriodMode;
   apiKey: string;
   model: string;
   onToggleCategory: (bankId: string, categoryId: string) => void;
@@ -31,7 +33,8 @@ interface BankCardProps {
   onDeleteCategory: (bankId: string, categoryId: string) => void;
   onAddRecognizedCategories: (
     bankId: string,
-    items: RecognizedCategory[]
+    items: RecognizedCategory[],
+    period: PeriodMode
   ) => number;
   onEditBankClick: (bank: Bank) => void;
   onDeleteBankClick: (bank: Bank) => void;
@@ -50,6 +53,7 @@ const MAX_SCREENSHOTS = 5;
 export function BankCard({
   bank,
   allBanks,
+  period,
   apiKey,
   model,
   onToggleCategory,
@@ -166,6 +170,7 @@ export function BankCard({
 
   const handleRecognize = async () => {
     if (screenshots.length === 0) return;
+    const targetPeriod = period;
     setIsRecognizing(true);
     setError('');
     try {
@@ -173,6 +178,7 @@ export function BankCard({
         files: screenshots.map((s) => s.file),
         apiKey,
         model,
+        hasCreditCard: Boolean(bank.hasCreditCard),
       });
 
       if (recognized.length === 0) {
@@ -180,7 +186,11 @@ export function BankCard({
         return;
       }
 
-      const addedCount = onAddRecognizedCategories(bank.id, recognized);
+      const addedCount = onAddRecognizedCategories(
+        bank.id,
+        recognized,
+        targetPeriod
+      );
       clearScreenshots();
       setUploadOpen(false);
       onNotify(
@@ -228,6 +238,15 @@ export function BankCard({
             >
               {selectedCount} / {bank.limit}
             </span>
+            {bank.hasCreditCard && (
+              <span
+                className="inline-flex items-center gap-1 rounded-lg bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700 ring-1 ring-violet-200/80"
+                title="Учитываются категории только для кредитной карты"
+              >
+                <CreditCard className="h-3 w-3 shrink-0" />
+                <span>Кредитка</span>
+              </span>
+            )}
           </div>
         </div>
 
@@ -321,6 +340,11 @@ export function BankCard({
             </p>
             <p className="mt-0.5 text-[11px] text-slate-400">
               Отправятся одним запросом в Gemini, дубли удалятся автоматически
+            </p>
+            <p className="mt-1 text-[11px] font-medium text-slate-500">
+              {bank.hasCreditCard
+                ? 'Категории для кредиток распознаются с пометкой (кредитка)'
+                : 'Категории только для кредиток будут проигнорированы'}
             </p>
           </div>
 

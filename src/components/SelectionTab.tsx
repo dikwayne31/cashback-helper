@@ -1,21 +1,36 @@
-import { Plus, RotateCcw, Wand2 } from 'lucide-react';
-import { Bank, CategoryItem, OWNERS, Owner } from '../types';
+import { useEffect, useState } from 'react';
+import {
+  ArrowRightLeft,
+  CalendarClock,
+  Check,
+  Plus,
+  RotateCcw,
+  Users,
+  Wand2,
+} from 'lucide-react';
+import { Bank, CategoryItem, OWNERS, Owner, PeriodMode } from '../types';
 import { RecognizedCategory } from '../services/gemini';
+import { loadSelectionOwners, saveSelectionOwners } from '../utils/storage';
 import { BankCard } from './BankCard';
 
 interface SelectionTabProps {
   banks: Bank[];
+  period: PeriodMode;
+  onPeriodChange: (period: PeriodMode) => void;
+  nextMonthCategoriesCount: number;
   apiKey: string;
   model: string;
   onToggleCategory: (bankId: string, categoryId: string) => void;
   onAutoSelectClick: () => void;
   onResetSelectionClick: () => void;
+  onPromoteNextMonthClick: () => void;
   onAddCategoryClick: (bank: Bank) => void;
   onEditCategoryClick: (bank: Bank, category: CategoryItem) => void;
   onDeleteCategory: (bankId: string, categoryId: string) => void;
   onAddRecognizedCategories: (
     bankId: string,
-    items: RecognizedCategory[]
+    items: RecognizedCategory[],
+    period: PeriodMode
   ) => number;
   onAddBankClick: (defaultOwner?: Owner) => void;
   onEditBankClick: (bank: Bank) => void;
@@ -26,11 +41,15 @@ interface SelectionTabProps {
 
 export function SelectionTab({
   banks,
+  period,
+  onPeriodChange,
+  nextMonthCategoriesCount,
   apiKey,
   model,
   onToggleCategory,
   onAutoSelectClick,
   onResetSelectionClick,
+  onPromoteNextMonthClick,
   onAddCategoryClick,
   onEditCategoryClick,
   onDeleteCategory,
@@ -41,6 +60,36 @@ export function SelectionTab({
   onOpenSettings,
   onNotify,
 }: SelectionTabProps) {
+  const [visibleOwners, setVisibleOwners] = useState<Owner[]>(() =>
+    loadSelectionOwners()
+  );
+
+  useEffect(() => {
+    saveSelectionOwners(visibleOwners);
+  }, [visibleOwners]);
+
+  const toggleOwner = (owner: Owner) => {
+    setVisibleOwners((prev) => {
+      const isSelected = prev.includes(owner);
+      if (isSelected) {
+        if (prev.length <= 1) {
+          return prev;
+        }
+        return prev.filter((item) => item !== owner);
+      }
+      return OWNERS.filter((item) => item === owner || prev.includes(item));
+    });
+  };
+
+  const allOwnersVisible = OWNERS.every((owner) =>
+    visibleOwners.includes(owner)
+  );
+  const displayedOwners = OWNERS.filter((owner) =>
+    visibleOwners.includes(owner)
+  );
+  const defaultAddOwner: Owner =
+    visibleOwners.length === 1 ? visibleOwners[0] : 'Дима';
+
   const totalSelected = banks.reduce(
     (sum, b) => sum + b.categories.filter((c) => c.selected).length,
     0
@@ -48,57 +97,206 @@ export function SelectionTab({
   const totalCategories = banks.reduce((sum, b) => sum + b.categories.length, 0);
 
   return (
-    <div className="space-y-8">
-      {/* Верхняя сводка */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
-          <span>
-            Банков: <strong className="text-slate-900 tabular-nums">{banks.length}</strong>
-          </span>
-          <span>
-            Категорий:{' '}
-            <strong className="text-slate-900 tabular-nums">{totalCategories}</strong>
-          </span>
-          <span>
-            Выбрано:{' '}
-            <strong className="text-emerald-700 tabular-nums">{totalSelected}</strong>
-          </span>
+    <div className="space-y-6">
+      {/* Переключатель периода (Текущий месяц / Следующий месяц) */}
+      <div className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs sm:p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div
+            className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 sm:inline-flex"
+            role="tablist"
+            aria-label="Период планирования"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={period === 'current'}
+              onClick={() => onPeriodChange('current')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
+                period === 'current'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <span>Текущий месяц</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={period === 'next'}
+              onClick={() => onPeriodChange('next')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
+                period === 'next'
+                  ? 'bg-white text-indigo-700 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+              <span>Следующий месяц</span>
+              {nextMonthCategoriesCount > 0 && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                    period === 'next'
+                      ? 'bg-indigo-100 text-indigo-700'
+                      : 'bg-indigo-100/80 text-indigo-700'
+                  }`}
+                >
+                  {nextMonthCategoriesCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          {period === 'next' && totalCategories > 0 && (
+            <button
+              type="button"
+              onClick={onPromoteNextMonthClick}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 sm:text-sm"
+            >
+              <ArrowRightLeft className="h-4 w-4 shrink-0" />
+              <span>Сделать текущим месяцем</span>
+            </button>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={totalCategories === 0}
-            onClick={onAutoSelectClick}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
-          >
-            <Wand2 className="h-4 w-4" />
-            <span>Автоподбор</span>
-          </button>
+        {period === 'next' && (
+          <div className="flex items-start gap-2 rounded-xl border border-indigo-200/80 bg-indigo-50/70 px-3 py-2 text-xs text-indigo-900">
+            <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
+            <span>
+              <strong>Подготовка следующего месяца</strong> — текущая шпаргалка
+              не затрагивается. Когда наступит 1-е число, нажмите «Сделать
+              текущим месяцем».
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Верхняя сводка и фильтр владельцев */}
+      <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
+            <span>
+              Банков:{' '}
+              <strong className="text-slate-900 tabular-nums">
+                {banks.length}
+              </strong>
+            </span>
+            <span>
+              Категорий:{' '}
+              <strong className="text-slate-900 tabular-nums">
+                {totalCategories}
+              </strong>
+            </span>
+            <span>
+              Выбрано:{' '}
+              <strong className="text-emerald-700 tabular-nums">
+                {totalSelected}
+              </strong>
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={totalCategories === 0}
+              onClick={onAutoSelectClick}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+            >
+              <Wand2 className="h-4 w-4" />
+              <span>Автоподбор</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={totalSelected === 0}
+              onClick={onResetSelectionClick}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+            >
+              <RotateCcw className="h-4 w-4" />
+              <span>Сбросить выбор</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onAddBankClick(defaultAddOwner)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 sm:text-sm"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Добавить банк</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Компактный фильтр владельцев (сохраняется только в localStorage) */}
+        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5">
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
+            <Users className="h-3.5 w-3.5" />
+            <span>Показать банки:</span>
+          </span>
 
           <button
             type="button"
-            disabled={totalSelected === 0}
-            onClick={onResetSelectionClick}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+            onClick={() => setVisibleOwners([...OWNERS])}
+            className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+              allOwnersVisible
+                ? 'border-slate-800 bg-slate-900 text-white'
+                : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+            }`}
           >
-            <RotateCcw className="h-4 w-4" />
-            <span>Сбросить выбор</span>
+            Все
           </button>
 
-          <button
-            type="button"
-            onClick={() => onAddBankClick('Дима')}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 sm:text-sm"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Добавить банк</span>
-          </button>
+          {OWNERS.map((owner) => {
+            const active = visibleOwners.includes(owner);
+            const isOnlyActive = active && visibleOwners.length === 1;
+            const isDima = owner === 'Дима';
+            const ownerBanksCount = banks.filter((b) => b.owner === owner).length;
+
+            return (
+              <button
+                key={owner}
+                type="button"
+                aria-pressed={active}
+                disabled={isOnlyActive}
+                title={
+                  isOnlyActive
+                    ? 'Минимум один владелец должен быть выбран'
+                    : active
+                      ? `Скрыть банки (${owner})`
+                      : `Показать банки (${owner})`
+                }
+                onClick={() => toggleOwner(owner)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                  active
+                    ? isDima
+                      ? 'border-indigo-300 bg-indigo-50 text-indigo-800'
+                      : 'border-rose-300 bg-rose-50 text-rose-800'
+                    : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
+                } ${isOnlyActive ? 'cursor-default' : 'cursor-pointer'}`}
+              >
+                <span
+                  className={`flex h-3.5 w-3.5 items-center justify-center rounded border ${
+                    active
+                      ? isDima
+                        ? 'border-indigo-600 bg-indigo-600 text-white'
+                        : 'border-rose-600 bg-rose-600 text-white'
+                      : 'border-slate-300 bg-white'
+                  }`}
+                >
+                  {active && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+                </span>
+                <span>{owner}</span>
+                <span className="text-[11px] opacity-70 tabular-nums">
+                  ({ownerBanksCount})
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Секции по владельцам */}
-      {OWNERS.map((owner) => {
+      {/* Секции по видимым владельцам */}
+      {displayedOwners.map((owner) => {
         const ownerBanks = banks.filter((b) => b.owner === owner);
         const ownerSelectedCount = ownerBanks.reduce(
           (sum, b) => sum + b.categories.filter((c) => c.selected).length,
@@ -120,7 +318,13 @@ export function SelectionTab({
                   {owner}
                 </span>
                 <span className="text-xs font-medium text-slate-500 tabular-nums">
-                  {ownerBanks.length} {ownerBanks.length === 1 ? 'банк' : ownerBanks.length < 5 ? 'банка' : 'банков'} · выбрано {ownerSelectedCount}
+                  {ownerBanks.length}{' '}
+                  {ownerBanks.length === 1
+                    ? 'банк'
+                    : ownerBanks.length < 5
+                      ? 'банка'
+                      : 'банков'}{' '}
+                  · выбрано {ownerSelectedCount}
                 </span>
               </div>
 
@@ -144,9 +348,10 @@ export function SelectionTab({
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {ownerBanks.map((bank) => (
                   <BankCard
-                    key={bank.id}
+                    key={`${bank.id}-${period}`}
                     bank={bank}
                     allBanks={banks}
+                    period={period}
                     apiKey={apiKey}
                     model={model}
                     onToggleCategory={onToggleCategory}

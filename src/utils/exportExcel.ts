@@ -1,4 +1,4 @@
-import { Bank } from '../types';
+import { Bank, PeriodMode } from '../types';
 import { getExportFileBaseName, triggerBlobDownload } from './exportHelpers';
 
 const HEADER_FILL = {
@@ -55,7 +55,10 @@ function autoFitColumns(
   });
 }
 
-export async function exportCashbackToExcel(banks: Bank[]): Promise<string> {
+export async function exportCashbackToExcel(
+  banks: Bank[],
+  period: PeriodMode = 'current'
+): Promise<string> {
   const ExcelJSModule = await import('exceljs');
   const ExcelJS =
     (ExcelJSModule as unknown as { default?: typeof ExcelJSModule }).default ??
@@ -231,7 +234,7 @@ export async function exportCashbackToExcel(banks: Bank[]): Promise<string> {
   autoFitColumns(allSheet, [12, 14, 9, 22, 9, 12, 18], [16, 22, 12, 36, 12, 14, 32]);
 
   const buffer = await workbook.xlsx.writeBuffer();
-  const filename = `${getExportFileBaseName()}.xlsx`;
+  const filename = `${getExportFileBaseName(period)}.xlsx`;
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });

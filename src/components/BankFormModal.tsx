@@ -1,12 +1,18 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { CreditCard, X } from 'lucide-react';
 import { Bank, OWNERS, Owner } from '../types';
 
 interface BankFormModalProps {
   isOpen: boolean;
   editingBank: Bank | null;
   defaultOwner?: Owner;
-  onSave: (data: { name: string; owner: Owner; limit: number; note: string }) => void;
+  onSave: (data: {
+    name: string;
+    owner: Owner;
+    limit: number;
+    note: string;
+    hasCreditCard: boolean;
+  }) => void;
   onClose: () => void;
 }
 
@@ -21,6 +27,7 @@ export function BankFormModal({
   const [owner, setOwner] = useState<Owner>(defaultOwner);
   const [limit, setLimit] = useState('3');
   const [note, setNote] = useState('');
+  const [hasCreditCard, setHasCreditCard] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -30,11 +37,13 @@ export function BankFormModal({
       setOwner(editingBank.owner);
       setLimit(String(editingBank.limit));
       setNote(editingBank.note);
+      setHasCreditCard(Boolean(editingBank.hasCreditCard));
     } else {
       setName('');
       setOwner(defaultOwner);
       setLimit('3');
       setNote('');
+      setHasCreditCard(false);
     }
     setError('');
   }, [isOpen, editingBank, defaultOwner]);
@@ -59,6 +68,7 @@ export function BankFormModal({
       owner,
       limit: Math.round(parsedLimit),
       note: note.trim(),
+      hasCreditCard,
     });
   };
 
@@ -169,6 +179,24 @@ export function BankFormModal({
               className="w-full resize-none rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-hidden transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
             />
           </div>
+
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 transition hover:border-slate-300 hover:bg-slate-50">
+            <input
+              type="checkbox"
+              checked={hasCreditCard}
+              onChange={(e) => setHasCreditCard(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 text-sm font-medium text-slate-800">
+                <CreditCard className="h-4 w-4 text-violet-600" />
+                <span>Есть кредитная карта</span>
+              </div>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                Если выключено, категории только для кредиток игнорируются при распознавании
+              </p>
+            </div>
+          </label>
 
           {error && (
             <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600">
