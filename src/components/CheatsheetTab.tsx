@@ -414,8 +414,9 @@ export function CheatsheetTab({
       ) : (
         <>
           {/* Панель поиска, фильтрации и единой кнопки экспорта */}
-          <div className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs">
-            <div className="flex items-center gap-2">
+          <div className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm">
+            {/* Строка 1: поиск + кнопка Скачать */}
+            <div className="flex items-center gap-2.5">
               {/* Поиск по выбранным категориям */}
               <div className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -423,8 +424,8 @@ export function CheatsheetTab({
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Фильтр по категории, банку, условию..."
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-9 text-sm text-slate-900 outline-hidden transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20"
+                  placeholder="Фильтр по категориям"
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-9 text-sm font-medium text-slate-900 placeholder:font-normal placeholder:text-slate-400 outline-hidden transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20"
                 />
                 {search && (
                   <button
@@ -446,16 +447,16 @@ export function CheatsheetTab({
                   aria-expanded={exportMenuOpen}
                   disabled={isExportBusy}
                   onClick={() => setExportMenuOpen((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-medium whitespace-nowrap text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isExportBusy ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
                   ) : (
-                    <Download className="h-4 w-4" />
+                    <Download className="h-4 w-4 shrink-0" />
                   )}
                   <span>Скачать</span>
                   <ChevronDown
-                    className={`h-4 w-4 transition-transform ${
+                    className={`h-4 w-4 shrink-0 transition-transform ${
                       exportMenuOpen ? 'rotate-180' : ''
                     }`}
                   />
@@ -504,78 +505,75 @@ export function CheatsheetTab({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              {/* Фильтр по владельцу */}
-              <div className="inline-flex rounded-xl bg-slate-100 p-1">
-                {OWNER_FILTERS.map((filter) => {
-                  const active = ownerFilter === filter;
-                  return (
-                    <button
-                      key={filter}
-                      type="button"
-                      onClick={() => setOwnerFilter(filter)}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                        active
-                          ? 'bg-white text-slate-900 shadow-2xs'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      {filter}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Переключатель сортировки + Свернуть все / Развернуть все */}
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-xl bg-slate-100 p-1">
+            {/* Строка 2: фильтр по владельцу */}
+            <div className="grid h-11 grid-cols-3 rounded-xl bg-slate-100 p-1">
+              {OWNER_FILTERS.map((filter) => {
+                const active = ownerFilter === filter;
+                return (
                   <button
+                    key={filter}
                     type="button"
-                    onClick={() => setSortMode('tags')}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                      sortMode === 'tags'
-                        ? 'bg-white text-slate-900 shadow-2xs'
+                    onClick={() => setOwnerFilter(filter)}
+                    className={`inline-flex h-full items-center justify-center gap-2 rounded-lg px-2 text-sm font-medium whitespace-nowrap transition ${
+                      active
+                        ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    <Tags className="h-3.5 w-3.5" />
-                    <span>По тегам</span>
+                    {filter}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setSortMode('percent')}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                      sortMode === 'percent'
-                        ? 'bg-white text-slate-900 shadow-2xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <ArrowDownWideNarrow className="h-3.5 w-3.5" />
-                    <span>По убыванию %</span>
-                  </button>
-                </div>
-
-                {sortMode === 'tags' && groupedByTag.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleToggleCollapseAll}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
-                  >
-                    {allVisibleCollapsed ? (
-                      <>
-                        <ChevronsUpDown className="h-3.5 w-3.5" />
-                        <span>Развернуть все</span>
-                      </>
-                    ) : (
-                      <>
-                        <ChevronsDownUp className="h-3.5 w-3.5" />
-                        <span>Свернуть все</span>
-                      </>
-                    )}
-                  </button>
-                )}
-              </div>
+                );
+              })}
             </div>
+
+            {/* Строка 3: единый сегментированный переключатель сортировки */}
+            <div className="grid h-11 grid-cols-2 rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => setSortMode('tags')}
+                className={`inline-flex h-full items-center justify-center gap-2 rounded-lg px-1.5 text-sm font-medium whitespace-nowrap transition sm:px-2 ${
+                  sortMode === 'tags'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Tags className="h-4 w-4 shrink-0" />
+                <span>По тегам</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSortMode('percent')}
+                className={`inline-flex h-full items-center justify-center gap-2 rounded-lg px-1.5 text-sm font-medium whitespace-nowrap transition sm:px-2 ${
+                  sortMode === 'percent'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <ArrowDownWideNarrow className="h-4 w-4 shrink-0" />
+                <span>По убыванию %</span>
+              </button>
+            </div>
+
+            {/* Строка 4: Свернуть все / Развернуть все на всю ширину */}
+            {sortMode === 'tags' && groupedByTag.length > 0 && (
+              <button
+                type="button"
+                onClick={handleToggleCollapseAll}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium whitespace-nowrap text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
+              >
+                {allVisibleCollapsed ? (
+                  <>
+                    <ChevronsUpDown className="h-4 w-4 shrink-0" />
+                    <span>Развернуть все</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronsDownUp className="h-4 w-4 shrink-0" />
+                    <span>Свернуть все</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
 
           {/* Результаты шпаргалки */}

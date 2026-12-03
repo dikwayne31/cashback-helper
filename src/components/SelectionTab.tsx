@@ -171,127 +171,134 @@ export function SelectionTab({
         )}
       </div>
 
-      {/* Верхняя сводка и фильтр владельцев */}
-      <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
-            <span>
-              Банков:{' '}
-              <strong className="text-slate-900 tabular-nums">
-                {banks.length}
-              </strong>
-            </span>
-            <span>
-              Категорий:{' '}
-              <strong className="text-slate-900 tabular-nums">
-                {totalCategories}
-              </strong>
-            </span>
-            <span>
-              Выбрано:{' '}
-              <strong className="text-emerald-700 tabular-nums">
-                {totalSelected}
-              </strong>
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={totalCategories === 0}
-              onClick={onAutoSelectClick}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
-            >
-              <Wand2 className="h-4 w-4" />
-              <span>Автоподбор</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={totalSelected === 0}
-              onClick={onResetSelectionClick}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
-            >
-              <RotateCcw className="h-4 w-4" />
-              <span>Сбросить выбор</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onAddBankClick(defaultAddOwner)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 sm:text-sm"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Добавить банк</span>
-            </button>
-          </div>
+      {/* Верхняя сводка, действия и фильтр владельцев */}
+      <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+        {/* Строка 1: статистика */}
+        <div className="flex items-center justify-between text-sm text-slate-600">
+          <span className="whitespace-nowrap">
+            Банков:{' '}
+            <strong className="font-semibold text-slate-900 tabular-nums">
+              {banks.length}
+            </strong>
+          </span>
+          <span className="h-4 w-px bg-slate-200" aria-hidden="true" />
+          <span className="whitespace-nowrap">
+            Категорий:{' '}
+            <strong className="font-semibold text-slate-900 tabular-nums">
+              {totalCategories}
+            </strong>
+          </span>
+          <span className="h-4 w-px bg-slate-200" aria-hidden="true" />
+          <span className="whitespace-nowrap">
+            Выбрано:{' '}
+            <strong className="font-semibold text-emerald-700 tabular-nums">
+              {totalSelected}
+            </strong>
+          </span>
         </div>
 
-        {/* Компактный фильтр владельцев (сохраняется только в localStorage) */}
-        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5">
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
-            <Users className="h-3.5 w-3.5" />
-            <span>Показать банки:</span>
-          </span>
+        {/* Строка 2: основные действия */}
+        <div className="grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-3">
+          <button
+            type="button"
+            disabled={totalCategories === 0}
+            onClick={onAutoSelectClick}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-1.5 text-sm font-medium whitespace-nowrap text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 sm:px-3"
+          >
+            <Wand2 className="h-4 w-4 shrink-0" />
+            <span>Автоподбор</span>
+          </button>
 
           <button
             type="button"
-            onClick={() => setVisibleOwners([...OWNERS])}
-            className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
-              allOwnersVisible
-                ? 'border-slate-800 bg-slate-900 text-white'
-                : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-            }`}
+            disabled={totalSelected === 0}
+            onClick={onResetSelectionClick}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-1.5 text-sm font-medium whitespace-nowrap text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-50 sm:px-3"
           >
-            Все
+            <RotateCcw className="h-4 w-4 shrink-0" />
+            <span>Сбросить выбор</span>
           </button>
+        </div>
 
-          {OWNERS.map((owner) => {
-            const active = visibleOwners.includes(owner);
-            const isOnlyActive = active && visibleOwners.length === 1;
-            const isDima = owner === 'Дима';
-            const ownerBanksCount = banks.filter((b) => b.owner === owner).length;
+        {/* Строка 3: добавить банк на всю ширину */}
+        <button
+          type="button"
+          onClick={() => onAddBankClick(defaultAddOwner)}
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium whitespace-nowrap text-slate-800 transition hover:bg-slate-50"
+        >
+          <Plus className="h-4 w-4 shrink-0" />
+          <span>Добавить банк</span>
+        </button>
 
-            return (
-              <button
-                key={owner}
-                type="button"
-                aria-pressed={active}
-                disabled={isOnlyActive}
-                title={
-                  isOnlyActive
-                    ? 'Минимум один владелец должен быть выбран'
-                    : active
-                      ? `Скрыть банки (${owner})`
-                      : `Показать банки (${owner})`
-                }
-                onClick={() => toggleOwner(owner)}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
-                  active
-                    ? isDima
-                      ? 'border-indigo-300 bg-indigo-50 text-indigo-800'
-                      : 'border-rose-300 bg-rose-50 text-rose-800'
-                    : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
-                } ${isOnlyActive ? 'cursor-default' : 'cursor-pointer'}`}
-              >
-                <span
-                  className={`flex h-3.5 w-3.5 items-center justify-center rounded border ${
+        {/* Строка 4: фильтр владельцев (сохраняется только в localStorage) */}
+        <div className="border-t border-slate-100 pt-3">
+          <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-slate-500">
+            <Users className="h-3.5 w-3.5 shrink-0" />
+            <span>Показать банки:</span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => setVisibleOwners([...OWNERS])}
+              className={`inline-flex h-11 items-center justify-center gap-2 rounded-xl border px-2 text-sm font-medium whitespace-nowrap transition ${
+                allOwnersVisible
+                  ? 'border-slate-800 bg-slate-900 text-white'
+                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              Все
+            </button>
+
+            {OWNERS.map((owner) => {
+              const active = visibleOwners.includes(owner);
+              const isOnlyActive = active && visibleOwners.length === 1;
+              const isDima = owner === 'Дима';
+              const ownerBanksCount = banks.filter(
+                (b) => b.owner === owner
+              ).length;
+
+              return (
+                <button
+                  key={owner}
+                  type="button"
+                  aria-pressed={active}
+                  disabled={isOnlyActive}
+                  title={
+                    isOnlyActive
+                      ? 'Минимум один владелец должен быть выбран'
+                      : active
+                        ? `Скрыть банки (${owner})`
+                        : `Показать банки (${owner})`
+                  }
+                  onClick={() => toggleOwner(owner)}
+                  className={`inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border px-1 text-sm font-medium whitespace-nowrap transition sm:px-2 ${
                     active
                       ? isDima
-                        ? 'border-indigo-600 bg-indigo-600 text-white'
-                        : 'border-rose-600 bg-rose-600 text-white'
-                      : 'border-slate-300 bg-white'
-                  }`}
+                        ? 'border-indigo-300 bg-indigo-50 text-indigo-800'
+                        : 'border-rose-300 bg-rose-50 text-rose-800'
+                      : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
+                  } ${isOnlyActive ? 'cursor-default' : 'cursor-pointer'}`}
                 >
-                  {active && <Check className="h-2.5 w-2.5 stroke-[3]" />}
-                </span>
-                <span>{owner}</span>
-                <span className="text-[11px] opacity-70 tabular-nums">
-                  ({ownerBanksCount})
-                </span>
-              </button>
-            );
-          })}
+                  <span
+                    className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border ${
+                      active
+                        ? isDima
+                          ? 'border-indigo-600 bg-indigo-600 text-white'
+                          : 'border-rose-600 bg-rose-600 text-white'
+                        : 'border-slate-300 bg-white'
+                    }`}
+                  >
+                    {active && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+                  </span>
+                  <span>{owner}</span>
+                  <span className="text-xs opacity-70 tabular-nums">
+                    ({ownerBanksCount})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 

@@ -6,7 +6,6 @@ import {
   Settings,
   Sparkles,
   Store,
-  WalletCards,
 } from 'lucide-react';
 import { ActiveTab, PeriodMode, SyncStatus } from '../types';
 
@@ -129,9 +128,11 @@ export function Header({
       <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs">
-              <WalletCards className="h-5 w-5" />
-            </div>
+            <img
+              src="./icons/icon-192.png?v=2"
+              alt="Семейный кэшбэк"
+              className="h-9 w-9 shrink-0 rounded-xl border border-slate-200/80 bg-white object-contain shadow-xs"
+            />
             <div className="min-w-0">
               <h1 className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-lg">
                 Семейный кэшбэк
