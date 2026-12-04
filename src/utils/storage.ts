@@ -5,6 +5,7 @@ import {
   CategoryItem,
   CustomMerchant,
   DEFAULT_GEMINI_MODEL,
+  LEGACY_TAG_MAP,
   NORMALIZED_TAGS,
   NormalizedTag,
   OWNERS,
@@ -42,6 +43,9 @@ export function migrateLegacyTag(
         tag: isArtOrMuseum ? 'Искусство и музеи' : 'Развлечения',
         migrated: true,
       };
+    }
+    if (Object.prototype.hasOwnProperty.call(LEGACY_TAG_MAP, trimmed)) {
+      return { tag: LEGACY_TAG_MAP[trimmed], migrated: true };
     }
     if (VALID_TAGS.has(trimmed)) {
       return { tag: trimmed as NormalizedTag, migrated: false };
@@ -479,7 +483,10 @@ export function loadCollapsedTags(): NormalizedTag[] {
       const trimmed = item.trim();
       if (VALID_TAGS.has(trimmed)) {
         unique.add(trimmed as NormalizedTag);
-      } else if (trimmed === 'Развлечения и культура') {
+      } else if (
+        trimmed === 'Развлечения и культура' ||
+        Object.prototype.hasOwnProperty.call(LEGACY_TAG_MAP, trimmed)
+      ) {
         unique.add(migrateLegacyTag(trimmed).tag);
       }
     }

@@ -241,10 +241,10 @@ export function SelectionTab({
             <button
               type="button"
               onClick={() => setVisibleOwners([...OWNERS])}
-              className={`inline-flex h-11 items-center justify-center gap-2 rounded-xl border px-2 text-sm font-medium whitespace-nowrap transition ${
+              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-medium whitespace-nowrap transition ${
                 allOwnersVisible
-                  ? 'border-slate-800 bg-slate-900 text-white'
-                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100/70'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
               }`}
             >
               Все
@@ -272,12 +272,12 @@ export function SelectionTab({
                         : `Показать банки (${owner})`
                   }
                   onClick={() => toggleOwner(owner)}
-                  className={`inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border px-1 text-sm font-medium whitespace-nowrap transition sm:px-2 ${
+                  className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-1.5 text-xs font-medium whitespace-nowrap transition sm:px-2 ${
                     active
                       ? isDima
                         ? 'border-indigo-300 bg-indigo-50 text-indigo-800'
                         : 'border-rose-300 bg-rose-50 text-rose-800'
-                      : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                   } ${isOnlyActive ? 'cursor-default' : 'cursor-pointer'}`}
                 >
                   <span
@@ -292,7 +292,7 @@ export function SelectionTab({
                     {active && <Check className="h-2.5 w-2.5 stroke-[3]" />}
                   </span>
                   <span>{owner}</span>
-                  <span className="text-xs opacity-70 tabular-nums">
+                  <span className="text-[11px] opacity-70 tabular-nums">
                     ({ownerBanksCount})
                   </span>
                 </button>

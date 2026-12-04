@@ -454,6 +454,11 @@ export function BankCard({
                 'border-slate-200/70 bg-slate-100/85 hover:border-slate-300/80 hover:bg-slate-100';
             }
 
+            const hasSecondaryRow = Boolean(
+              category.condition ||
+                (overlap && (isCovered || isBetterThanSelected || isBetterAvailable))
+            );
+
             return (
               <div
                 key={category.id}
@@ -466,26 +471,27 @@ export function BankCard({
                     onToggleCategory(bank.id, category.id);
                   }
                 }}
-                className={`group flex cursor-pointer items-start justify-between gap-2 rounded-xl border px-2.5 py-2 transition select-none ${rowStyle}`}
+                className={`group flex cursor-pointer flex-col rounded-xl border px-2.5 py-2 transition select-none ${rowStyle}`}
               >
-                <div className="flex min-w-0 flex-1 items-start gap-2">
-                  {/* Чекбокс-индикатор */}
-                  <span
-                    className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-md border transition ${
-                      category.selected
-                        ? 'border-emerald-600 bg-emerald-600 text-white'
-                        : isCovered
-                          ? 'border-slate-300/80 bg-slate-50 group-hover:border-slate-400'
-                          : 'border-slate-300 bg-white group-hover:border-slate-400'
-                    }`}
-                  >
-                    {category.selected && <Check className="h-3 w-3 stroke-[3]" />}
-                  </span>
+                <div className="flex min-w-0 flex-nowrap items-center justify-between gap-1.5">
+                  <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5">
+                    {/* Чекбокс-индикатор */}
+                    <span
+                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-md border transition ${
+                        category.selected
+                          ? 'border-emerald-600 bg-emerald-600 text-white'
+                          : isCovered
+                            ? 'border-slate-300/80 bg-slate-50 group-hover:border-slate-400'
+                            : 'border-slate-300 bg-white group-hover:border-slate-400'
+                      }`}
+                    >
+                      {category.selected && <Check className="h-3 w-3 stroke-[3]" />}
+                    </span>
 
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                    <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5">
                       <span
-                        className={`text-sm font-medium leading-snug ${
+                        title={category.rawName}
+                        className={`min-w-0 truncate text-sm font-medium leading-snug ${
                           category.selected
                             ? 'text-emerald-950'
                             : isCovered
@@ -496,17 +502,70 @@ export function BankCard({
                         {category.rawName}
                       </span>
                       <span
-                        className={`text-[11px] ${
-                          isCovered ? 'text-slate-400/80' : 'text-slate-400'
+                        className={`inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
+                          category.selected
+                            ? 'bg-emerald-100/80 text-emerald-800'
+                            : isCovered
+                              ? 'bg-slate-200/70 text-slate-400'
+                              : 'bg-slate-100 text-slate-500'
                         }`}
                       >
-                        {TAG_EMOJI[category.tag]} {category.tag}
+                        <span>{TAG_EMOJI[category.tag]}</span>
+                        <span>{category.tag}</span>
                       </span>
                     </div>
+                  </div>
 
+                  {/* Процент и кнопки редактирования/удаления */}
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    <span
+                      className={`shrink-0 whitespace-nowrap rounded-lg px-1 py-0.5 text-sm tabular-nums ${
+                        category.selected
+                          ? 'font-bold text-emerald-700'
+                          : isBetterThanSelected
+                            ? 'font-bold text-amber-700'
+                            : isCovered
+                              ? 'font-semibold text-slate-400'
+                              : 'font-bold text-slate-900'
+                      }`}
+                    >
+                      {formatPercent(category.percent)}%
+                    </span>
+
+                    <div className="flex shrink-0 items-center sm:opacity-0 sm:transition sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEditCategoryClick(bank, category);
+                        }}
+                        className="rounded-md p-1 text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700"
+                        title="Редактировать категорию"
+                        aria-label={`Редактировать ${category.rawName}`}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteCategory(bank.id, category.id);
+                        }}
+                        className="rounded-md p-1 text-slate-400 transition hover:bg-rose-100 hover:text-rose-600"
+                        title="Удалить категорию"
+                        aria-label={`Удалить ${category.rawName}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {hasSecondaryRow && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-5.5">
                     {category.condition && (
                       <div
-                        className={`mt-1 inline-flex max-w-full flex-wrap break-words rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
+                        className={`inline-flex max-w-full flex-wrap break-words rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
                           isCovered
                             ? 'bg-slate-200/60 text-slate-400'
                             : 'bg-violet-50 text-violet-700 ring-1 ring-violet-200/70'
@@ -518,7 +577,7 @@ export function BankCard({
 
                     {/* Подсветка выгодности / дублей по приоритету */}
                     {isCovered && overlap && (
-                      <div className="mt-1 inline-flex max-w-full flex-wrap rounded-md bg-slate-200/85 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+                      <div className="inline-flex max-w-full flex-wrap rounded-md bg-slate-200/85 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
                         Уже выбрано: {formatPercent(overlap.bestPercent)}% (
                         {overlap.sourceOwner} · {overlap.sourceBankName})
                       </div>
@@ -526,7 +585,7 @@ export function BankCard({
 
                     {isBetterThanSelected && overlap && (
                       <div
-                        className="mt-1 inline-flex max-w-full flex-wrap rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-400/50"
+                        className="inline-flex max-w-full flex-wrap rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-400/50"
                         title={`Сейчас выбрано в: ${overlap.sourceOwner} · ${overlap.sourceBankName}`}
                       >
                         Выгоднее выбранного: {formatPercent(category.percent)}% vs{' '}
@@ -536,57 +595,13 @@ export function BankCard({
                     )}
 
                     {isBetterAvailable && overlap && (
-                      <div className="mt-1 inline-flex max-w-full flex-wrap rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-sky-900/80 ring-1 ring-sky-200/70">
+                      <div className="inline-flex max-w-full flex-wrap rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-sky-900/80 ring-1 ring-sky-200/70">
                         Есть выгоднее: {formatPercent(overlap.bestPercent)}% (
                         {overlap.sourceOwner} · {overlap.sourceBankName})
                       </div>
                     )}
                   </div>
-                </div>
-
-                {/* Процент и кнопки редактирования/удаления */}
-                <div className="flex shrink-0 items-center gap-1">
-                  <span
-                    className={`rounded-lg px-1.5 py-0.5 text-sm tabular-nums ${
-                      category.selected
-                        ? 'font-bold text-emerald-700'
-                        : isBetterThanSelected
-                          ? 'font-bold text-amber-700'
-                          : isCovered
-                            ? 'font-semibold text-slate-400'
-                            : 'font-bold text-slate-900'
-                    }`}
-                  >
-                    {formatPercent(category.percent)}%
-                  </span>
-
-                  <div className="flex items-center sm:opacity-0 sm:transition sm:group-hover:opacity-100 sm:focus-within:opacity-100">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onEditCategoryClick(bank, category);
-                      }}
-                      className="rounded-md p-1 text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700"
-                      title="Редактировать категорию"
-                      aria-label={`Редактировать ${category.rawName}`}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDeleteCategory(bank.id, category.id);
-                      }}
-                      className="rounded-md p-1 text-slate-400 transition hover:bg-rose-100 hover:text-rose-600"
-                      title="Удалить категорию"
-                      aria-label={`Удалить ${category.rawName}`}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
+                )}
               </div>
             );
           })

@@ -1,5 +1,5 @@
 import { Bank, CategoryItem, NAME_ONLY_OVERLAP_TAGS } from '../types';
-import { normalizeName } from './overlap';
+import { normalizeCategoryName } from './overlap';
 
 interface Candidate {
   bankId: string;
@@ -10,7 +10,7 @@ interface Candidate {
 
 function getDedupeKey(category: CategoryItem): string {
   if (NAME_ONLY_OVERLAP_TAGS.has(category.tag)) {
-    return `name::${normalizeName(category.rawName)}`;
+    return `name::${normalizeCategoryName(category.rawName)}`;
   }
   return `tag::${category.tag}`;
 }
@@ -34,7 +34,7 @@ function compareCandidates(a: Candidate, b: Candidate): number {
  * Детерминированный автоподбор категорий по всем банкам:
  * 1) Сбрасывает текущий выбор.
  * 2) Сначала распределяет обычные категории (без «На всё») по убыванию %,
- *    не допуская дублей по тегу (а для «Доставка и бренды» и «Другое» — по нормализованному названию).
+ *    не допуская дублей по тегу (а для «Бренды» и «Другое» — по нормализованному названию).
  * 3) Оставшиеся свободные слоты дозаполняет лучшими по % категориями (включая «На всё»).
  */
 export function autoSelectCategories(banks: Bank[]): Bank[] {

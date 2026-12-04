@@ -5,6 +5,7 @@ import {
   CreditCard,
   ExternalLink,
   Info,
+  List,
   Loader2,
   Pencil,
   Plus,
@@ -32,6 +33,7 @@ import {
   getMccCodesUrl,
   searchMerchantsAndMcc,
 } from '../utils/mccSearch';
+import { AllMerchantsModal } from './AllMerchantsModal';
 
 interface MerchantMccLookupProps {
   banks: Bank[];
@@ -161,7 +163,7 @@ export function MerchantMccLookup({
   onNotify,
 }: MerchantMccLookupProps) {
   const [query, setQuery] = useState('');
-  const [showCustomList, setShowCustomList] = useState(false);
+  const [allMerchantsOpen, setAllMerchantsOpen] = useState(false);
   const [formState, setFormState] = useState<MerchantFormState | null>(null);
 
   const [aiLoading, setAiLoading] = useState(false);
@@ -290,56 +292,29 @@ export function MerchantMccLookup({
 
   return (
     <section className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-            <Store className="h-4 w-4" />
-          </div>
-          <div>
-            <h2 className="text-sm font-bold text-slate-900 sm:text-base">
-              Чем платить в магазине?
-            </h2>
-            <p className="text-xs text-slate-500">
-              Мгновенный поиск по базе ~150 сетей, MCC-кодам и вашей личной базе
-            </p>
-          </div>
+      <div className="flex items-center gap-2.5">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+          <Store className="h-4 w-4" />
         </div>
-
-        <div className="flex items-center gap-1.5">
-          {customMerchants.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowCustomList((prev) => !prev)}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
-                showCustomList
-                  ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
-                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              <BookmarkCheck className="h-3.5 w-3.5" />
-              <span>Наша база ({customMerchants.length})</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={openAddForm}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Свой магазин</span>
-          </button>
+        <div className="min-w-0">
+          <h2 className="text-sm font-bold text-slate-900 sm:text-base">
+            Чем платить в магазине?
+          </h2>
+          <p className="text-xs text-slate-500">
+            Мгновенный поиск по базе ~150 сетей, MCC-кодам и вашей личной базе
+          </p>
         </div>
       </div>
 
-      {/* Поле поиска магазина или MCC */}
+      {/* Поле поиска магазина или MCC сразу под заголовком */}
       <div className="relative mt-3">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <input
           type="text"
           value={query}
           onChange={(e) => handleQueryChange(e.target.value)}
-          placeholder="Название магазина или 4-значный MCC (например, ВкусВилл или 5912)"
-          className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-9 text-sm text-slate-900 outline-hidden transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20"
+          placeholder="Магазин или MCC-код"
+          className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-9 text-sm text-slate-900 outline-hidden transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20"
         />
         {query && (
           <button
@@ -351,6 +326,27 @@ export function MerchantMccLookup({
             <X className="h-4 w-4" />
           </button>
         )}
+      </div>
+
+      {/* 2 кнопки в одну строку на всю ширину */}
+      <div className="mt-2.5 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={openAddForm}
+          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-sm font-medium whitespace-nowrap text-slate-700 transition hover:bg-slate-50"
+        >
+          <Plus className="h-4 w-4 shrink-0" />
+          <span>Свой магазин</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setAllMerchantsOpen(true)}
+          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-sm font-medium whitespace-nowrap text-slate-700 transition hover:bg-slate-100"
+        >
+          <List className="h-4 w-4 shrink-0" />
+          <span>Все магазины</span>
+        </button>
       </div>
 
       {/* Мини-форма добавления/редактирования в личную базу */}
@@ -476,70 +472,6 @@ export function MerchantMccLookup({
         </form>
       )}
 
-      {/* Управление личной базой */}
-      {showCustomList && customMerchants.length > 0 && (
-        <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wide text-slate-600">
-              Сохранённые магазины ({customMerchants.length})
-            </span>
-            <button
-              type="button"
-              onClick={() => setShowCustomList(false)}
-              className="text-xs font-medium text-slate-500 hover:text-slate-800"
-            >
-              Свернуть
-            </button>
-          </div>
-          <div className="divide-y divide-slate-200/80 rounded-lg border border-slate-200 bg-white">
-            {customMerchants.map((cm) => (
-              <div
-                key={cm.id}
-                className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-semibold text-slate-900">
-                      {cm.name}
-                    </span>
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">
-                      MCC {cm.mcc}
-                    </span>
-                    <span className="text-slate-500">
-                      {TAG_EMOJI[cm.tag]} {cm.tag}
-                    </span>
-                  </div>
-                  {cm.note && (
-                    <p className="mt-0.5 text-[11px] text-slate-500">{cm.note}</p>
-                  )}
-                </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => openEditForm(cm)}
-                    className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                    title="Редактировать"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onDeleteCustomMerchant(cm.id);
-                      onNotify(`«${cm.name}» удалён из вашей базы`, 'info');
-                    }}
-                    className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                    title="Удалить"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Результаты поиска */}
       {trimmedQuery && (
         <div className="mt-3 space-y-3">
@@ -549,36 +481,11 @@ export function MerchantMccLookup({
                 key={res.id}
                 className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs"
               >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-sm font-bold text-slate-900 sm:text-base">
-                        {res.name}
-                      </h3>
-                      {res.source === 'custom' && (
-                        <span className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-200/80">
-                          Наша база
-                        </span>
-                      )}
-                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                        {TAG_EMOJI[res.tag]} {res.tag}
-                      </span>
-                    </div>
-
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {res.mccDescriptions.map((desc) => (
-                        <span
-                          key={desc.code}
-                          className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-slate-100/90 px-2 py-0.5 text-xs text-slate-700"
-                        >
-                          <strong className="font-mono text-slate-900">
-                            MCC {desc.code}
-                          </strong>
-                          <span>— {desc.name}</span>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
+                {/* Строка 1: название слева, компактная ссылка mcc-codes.ru справа */}
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="min-w-0 text-base font-bold leading-snug text-slate-900">
+                    {res.name}
+                  </h3>
 
                   <div className="flex shrink-0 items-center gap-1.5">
                     {res.customMerchant && (
@@ -586,7 +493,7 @@ export function MerchantMccLookup({
                         <button
                           type="button"
                           onClick={() => openEditForm(res.customMerchant!)}
-                          className="rounded-lg border border-slate-200 p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+                          className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
                           title="Редактировать в нашей базе"
                         >
                           <Pencil className="h-3.5 w-3.5" />
@@ -600,7 +507,7 @@ export function MerchantMccLookup({
                               'info'
                             );
                           }}
-                          className="rounded-lg border border-slate-200 p-1.5 text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                          className="rounded-md p-1 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
                           title="Удалить из нашей базы"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -611,13 +518,45 @@ export function MerchantMccLookup({
                       href={getMccCodesUrl(res.mccs)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-slate-500 transition hover:text-slate-800"
                     >
-                      <span>Проверить на mcc-codes.ru</span>
-                      <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
+                      <span>mcc-codes.ru</span>
+                      <ExternalLink className="h-3 w-3 shrink-0" />
                     </a>
                   </div>
                 </div>
+
+                {/* Строка 2: компактные бейджи тега и MCC */}
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                    <span>{TAG_EMOJI[res.tag]}</span>
+                    <span>{res.tag}</span>
+                  </span>
+                  {res.mccDescriptions.map((desc) => (
+                    <span
+                      key={desc.code}
+                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-800"
+                    >
+                      MCC {desc.code}
+                    </span>
+                  ))}
+                  {res.source === 'custom' && (
+                    <span className="inline-flex items-center whitespace-nowrap rounded-md bg-indigo-50 px-1.5 py-0.5 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-200/80">
+                      Наша база
+                    </span>
+                  )}
+                </div>
+
+                {/* Строка 3: расшифровка MCC-кода на всю ширину */}
+                {res.mccDescriptions.length > 0 && (
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+                    {res.mccDescriptions.length === 1
+                      ? res.mccDescriptions[0].name
+                      : res.mccDescriptions
+                          .map((d) => `${d.code} — ${d.name}`)
+                          .join(' · ')}
+                  </p>
+                )}
 
                 {res.warning && (
                   <div className="mt-2.5 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900 ring-1 ring-amber-200/80">
@@ -674,10 +613,10 @@ export function MerchantMccLookup({
                   href={getMccCodesUrl(isDigitsMcc ? [trimmedQuery] : [])}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100"
+                  className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-slate-500 transition hover:text-slate-800"
                 >
-                  <span>Проверить на mcc-codes.ru</span>
-                  <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
+                  <span>mcc-codes.ru</span>
+                  <ExternalLink className="h-3 w-3 shrink-0" />
                 </a>
               </div>
 
@@ -698,53 +637,61 @@ export function MerchantMccLookup({
 
               {aiResult && (
                 <div className="mt-3 rounded-xl border border-indigo-200 bg-white p-3.5 shadow-2xs">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
-                          Ответ ИИ
-                        </span>
-                        <span className="font-mono text-sm font-bold text-slate-900">
-                          MCC {aiResult.data.mcc}
-                        </span>
-                        <span className="text-sm font-medium text-slate-800">
-                          {aiResult.data.mccName}
-                        </span>
-                      </div>
-                      <div className="mt-1.5 inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                        {TAG_EMOJI[aiResult.data.tag]} {aiResult.data.tag}
-                      </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="inline-flex shrink-0 items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
+                        Ответ ИИ
+                      </span>
+                      <span className="min-w-0 truncate text-base font-bold text-slate-900">
+                        {isDigitsMcc
+                          ? `MCC ${aiResult.data.mcc}`
+                          : aiResult.query}
+                      </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={aiResult.saved}
-                        onClick={handleSaveAiResult}
-                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                          aiResult.saved
-                            ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-                            : 'bg-slate-900 text-white hover:bg-slate-800'
-                        }`}
-                      >
-                        <BookmarkCheck className="h-3.5 w-3.5" />
-                        <span>
-                          {aiResult.saved
-                            ? 'Сохранено в базу'
-                            : 'Сохранить в нашу базу'}
-                        </span>
-                      </button>
+                    <a
+                      href={getMccCodesUrl([aiResult.data.mcc])}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-slate-500 transition hover:text-slate-800"
+                    >
+                      <span>mcc-codes.ru</span>
+                      <ExternalLink className="h-3 w-3 shrink-0" />
+                    </a>
+                  </div>
 
-                      <a
-                        href={getMccCodesUrl([aiResult.data.mcc])}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                      >
-                        <span>mcc-codes.ru</span>
-                        <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
-                      </a>
-                    </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                      <span>{TAG_EMOJI[aiResult.data.tag]}</span>
+                      <span>{aiResult.data.tag}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-800">
+                      MCC {aiResult.data.mcc}
+                    </span>
+                  </div>
+
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+                    {aiResult.data.mccName}
+                  </p>
+
+                  <div className="mt-2.5">
+                    <button
+                      type="button"
+                      disabled={aiResult.saved}
+                      onClick={handleSaveAiResult}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                        aiResult.saved
+                          ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                          : 'bg-slate-900 text-white hover:bg-slate-800'
+                      }`}
+                    >
+                      <BookmarkCheck className="h-3.5 w-3.5" />
+                      <span>
+                        {aiResult.saved
+                          ? 'Сохранено в базу'
+                          : 'Сохранить в нашу базу'}
+                      </span>
+                    </button>
                   </div>
 
                   {aiResult.data.warning && (
@@ -766,6 +713,23 @@ export function MerchantMccLookup({
           )}
         </div>
       )}
+
+      <AllMerchantsModal
+        isOpen={allMerchantsOpen}
+        customMerchants={customMerchants}
+        onClose={() => setAllMerchantsOpen(false)}
+        onSelectMerchant={(merchantName) => {
+          handleQueryChange(merchantName);
+          setAllMerchantsOpen(false);
+        }}
+        onUpdateCustomMerchant={onUpdateCustomMerchant}
+        onDeleteCustomMerchant={onDeleteCustomMerchant}
+        onAddCustomClick={() => {
+          setAllMerchantsOpen(false);
+          openAddForm();
+        }}
+        onNotify={onNotify}
+      />
     </section>
   );
 }

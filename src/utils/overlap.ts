@@ -8,7 +8,17 @@ export interface OverlapInfo {
 }
 
 export function normalizeName(name: string): string {
-  return name.trim().toLowerCase().replace(/\s+/g, ' ');
+  return name.trim().toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ');
+}
+
+export function normalizeCategoryName(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/\s*\(кредитка\)\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export function formatPercent(percent: number): string {
@@ -25,10 +35,23 @@ export function getOverlapInfo(
     return null;
   }
 
-  // Для «Доставка и бренды» и «Другое» подсказки дублей/выгодности не применяются
-  if (NAME_ONLY_OVERLAP_TAGS.has(category.tag)) {
+  const isNameOnly = NAME_ONLY_OVERLAP_TAGS.has(category.tag);
+  const targetNormName = isNameOnly
+    ? normalizeCategoryName(category.rawName)
+    : '';
+  if (isNameOnly && !targetNormName) {
     return null;
   }
+
+  const isSameCategory = (otherCat: CategoryItem): boolean => {
+    if (isNameOnly) {
+      return (
+        NAME_ONLY_OVERLAP_TAGS.has(otherCat.tag) &&
+        normalizeCategoryName(otherCat.rawName) === targetNormName
+      );
+    }
+    return otherCat.tag === category.tag;
+  };
 
   let bestSelectedOther: {
     percent: number;
@@ -39,7 +62,7 @@ export function getOverlapInfo(
 
   for (const bank of banks) {
     for (const cat of bank.categories) {
-      if (!cat.selected || cat.tag !== category.tag) continue;
+      if (!cat.selected || !isSameCategory(cat)) continue;
       isTagSelectedAnywhere = true;
 
       if (bank.id === currentBankId) continue;
@@ -54,7 +77,7 @@ export function getOverlapInfo(
     }
   }
 
-  // Приоритет 1: тег уже выбран в другом банке
+  // Приоритет 1: тег (или точное название для Бренды/Другое) уже выбран в другом банке
   if (bestSelectedOther) {
     if (category.percent > bestSelectedOther.percent) {
       return {
@@ -73,7 +96,7 @@ export function getOverlapInfo(
     };
   }
 
-  // Приоритет 2: тег ещё НИГДЕ не выбран — ищем строго более высокий % в другом банке
+  // Приоритет 2: тег/категория ещё НИГДЕ не выбраны — ищем строго более высокий % в другом банке
   if (!isTagSelectedAnywhere) {
     let bestUnselectedOther: {
       percent: number;
@@ -85,7 +108,7 @@ export function getOverlapInfo(
       if (otherBank.id === currentBankId) continue;
 
       for (const otherCat of otherBank.categories) {
-        if (otherCat.selected || otherCat.tag !== category.tag) continue;
+        if (otherCat.selected || !isSameCategory(otherCat)) continue;
         if (otherCat.percent <= category.percent) continue;
 
         if (!bestUnselectedOther || otherCat.percent > bestUnselectedOther.percent) {
