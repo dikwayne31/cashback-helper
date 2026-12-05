@@ -1,5 +1,6 @@
 import type { TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
 import { Bank, PeriodMode } from '../types';
+import { formatCheatsheetLimitText } from './cashbackLimit';
 import { formatPercent } from './overlap';
 import {
   getExportFileBaseName,
@@ -61,13 +62,21 @@ export async function exportCashbackToPdf(
     .flatMap((bank) =>
       bank.categories
         .filter((cat) => cat.selected)
-        .map((cat) => ({
-          rawName: cat.rawName,
-          condition: cat.condition?.trim() || '',
-          percent: cat.percent,
-          ownerBank: `${bank.owner} · ${bank.name}`,
-          note: bank.note.trim() || '—',
-        }))
+        .map((cat) => {
+          const limitText = formatCheatsheetLimitText(
+            cat.maxCashback,
+            cat.percent
+          );
+          const noteText =
+            [limitText, bank.note.trim()].filter(Boolean).join('\n') || '—';
+          return {
+            rawName: cat.rawName,
+            condition: cat.condition?.trim() || '',
+            percent: cat.percent,
+            ownerBank: `${bank.owner} · ${bank.name}`,
+            note: noteText,
+          };
+        })
     )
     .sort((a, b) => {
       if (b.percent !== a.percent) return b.percent - a.percent;

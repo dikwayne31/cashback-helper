@@ -5,6 +5,7 @@ import {
   PeriodMode,
   TAG_EMOJI,
 } from '../types';
+import { formatCheatsheetLimitText } from './cashbackLimit';
 import { getMonthYearRu } from './exportHelpers';
 import { formatPercent } from './overlap';
 
@@ -14,10 +15,24 @@ export interface CheatsheetEntry {
   percent: number;
   tag: NormalizedTag;
   condition?: string;
+  maxCashback?: number | null;
   bankId: string;
   bankName: string;
   owner: Owner;
   bankNote: string;
+}
+
+function buildEntryDetailsSuffix(entry: CheatsheetEntry): string {
+  const parts: string[] = [];
+  const trimmedCondition = entry.condition?.trim();
+  if (trimmedCondition) {
+    parts.push(trimmedCondition);
+  }
+  const limitText = formatCheatsheetLimitText(entry.maxCashback, entry.percent);
+  if (limitText) {
+    parts.push(limitText);
+  }
+  return parts.length > 0 ? ` [${parts.join('; ')}]` : '';
 }
 
 export type CheatsheetSortMode = 'tags' | 'percent';
@@ -56,9 +71,7 @@ export function formatCheatsheetForChat(
       const emoji = TAG_EMOJI[tag];
       lines.push(`${emoji} ${tag}`);
       for (const item of sorted) {
-        const condSuffix = item.condition?.trim()
-          ? ` [${item.condition.trim()}]`
-          : '';
+        const condSuffix = buildEntryDetailsSuffix(item);
         lines.push(
           `• ${item.rawName}${condSuffix} — ${formatPercent(item.percent)}% (${item.owner} · ${item.bankName})`
         );
@@ -73,9 +86,7 @@ export function formatCheatsheetForChat(
 
     for (const item of sorted) {
       const emoji = TAG_EMOJI[item.tag];
-      const condSuffix = item.condition?.trim()
-        ? ` [${item.condition.trim()}]`
-        : '';
+      const condSuffix = buildEntryDetailsSuffix(item);
       lines.push(
         `${emoji} ${formatPercent(item.percent)}% — ${item.rawName}${condSuffix} (${item.owner} · ${item.bankName})`
       );

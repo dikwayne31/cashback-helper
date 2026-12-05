@@ -1,4 +1,5 @@
 import { Bank, PeriodMode } from '../types';
+import { formatCheatsheetLimitText } from './cashbackLimit';
 import { getExportFileBaseName, triggerBlobDownload } from './exportHelpers';
 
 const HEADER_FILL = {
@@ -87,15 +88,23 @@ export async function exportCashbackToExcel(
     .flatMap((bank) =>
       bank.categories
         .filter((cat) => cat.selected)
-        .map((cat) => ({
-          tag: cat.tag,
-          rawName: cat.rawName,
-          percent: cat.percent,
-          owner: bank.owner,
-          bankName: bank.name,
-          condition: cat.condition?.trim() || '—',
-          note: bank.note.trim() || '—',
-        }))
+        .map((cat) => {
+          const limitText = formatCheatsheetLimitText(
+            cat.maxCashback,
+            cat.percent
+          );
+          const noteText =
+            [limitText, bank.note.trim()].filter(Boolean).join('\n') || '—';
+          return {
+            tag: cat.tag,
+            rawName: cat.rawName,
+            percent: cat.percent,
+            owner: bank.owner,
+            bankName: bank.name,
+            condition: cat.condition?.trim() || '—',
+            note: noteText,
+          };
+        })
     )
     .sort((a, b) => {
       if (b.percent !== a.percent) return b.percent - a.percent;
@@ -171,6 +180,9 @@ export async function exportCashbackToExcel(
     });
 
     for (const cat of sortedCats) {
+      const limitText = formatCheatsheetLimitText(cat.maxCashback, cat.percent);
+      const conditionText =
+        [cat.condition?.trim(), limitText].filter(Boolean).join(' · ') || '—';
       allRows.push({
         owner: bank.owner,
         bankName: bank.name,
@@ -178,7 +190,7 @@ export async function exportCashbackToExcel(
         rawName: cat.rawName,
         percent: cat.percent,
         status: cat.selected ? 'Выбрано' : '—',
-        condition: cat.condition?.trim() || '—',
+        condition: conditionText,
         selected: cat.selected,
       });
     }

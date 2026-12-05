@@ -27,6 +27,7 @@ import {
   GeminiMccLookupResult,
   lookupMerchantMccWithGemini,
 } from '../services/gemini';
+import { formatCheatsheetLimitText } from '../utils/cashbackLimit';
 import { formatPercent } from '../utils/overlap';
 import {
   findBestPaymentCards,
@@ -98,6 +99,10 @@ function BestCardsSection({
         <div className="space-y-2">
           {recommendations.map((rec) => {
             const isDima = rec.owner === 'Дима';
+            const limitText = formatCheatsheetLimitText(
+              rec.maxCashback,
+              rec.percent
+            );
             return (
               <div
                 key={rec.categoryId}
@@ -124,9 +129,18 @@ function BestCardsSection({
                     )}
                   </div>
 
-                  {rec.condition && (
-                    <div className="inline-flex max-w-full flex-wrap break-words rounded-md bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-700 ring-1 ring-violet-200/70">
-                      {rec.condition}
+                  {(limitText || rec.condition) && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {limitText && (
+                        <div className="inline-flex max-w-full flex-wrap break-words rounded-md bg-teal-50 px-1.5 py-0.5 text-[11px] font-medium text-teal-800 ring-1 ring-teal-200/80 tabular-nums">
+                          {limitText}
+                        </div>
+                      )}
+                      {rec.condition && (
+                        <div className="inline-flex max-w-full flex-wrap break-words rounded-md bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-700 ring-1 ring-violet-200/70">
+                          {rec.condition}
+                        </div>
+                      )}
                     </div>
                   )}
 

@@ -68,6 +68,7 @@ export interface CategoryItem {
   tag: NormalizedTag;
   selected: boolean;
   condition?: string;
+  maxCashback?: number | null;
 }
 
 export interface CustomMerchant {

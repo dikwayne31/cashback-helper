@@ -28,6 +28,7 @@ import {
   PeriodMode,
   TAG_EMOJI,
 } from '../types';
+import { formatCheatsheetLimitText } from '../utils/cashbackLimit';
 import { formatPercent } from '../utils/overlap';
 import {
   CheatsheetEntry,
@@ -146,6 +147,7 @@ export function CheatsheetTab({
           percent: cat.percent,
           tag: cat.tag,
           condition: cat.condition,
+          maxCashback: cat.maxCashback,
           bankId: bank.id,
           bankName: bank.name,
           owner: bank.owner,
@@ -712,6 +714,7 @@ function CheatsheetRow({
   const isDima = entry.owner === 'Дима';
   const [editingCondition, setEditingCondition] = useState(false);
   const [draftCondition, setDraftCondition] = useState(entry.condition ?? '');
+  const limitText = formatCheatsheetLimitText(entry.maxCashback, entry.percent);
 
   const openEditor = () => {
     setDraftCondition(entry.condition ?? '');
@@ -779,9 +782,18 @@ function CheatsheetRow({
             </button>
           </div>
 
-          {!editingCondition && entry.condition && (
-            <div className="mt-1 inline-flex max-w-full flex-wrap break-words rounded-md bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700 ring-1 ring-violet-200/70">
-              {entry.condition}
+          {(limitText || (!editingCondition && entry.condition)) && (
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              {limitText && (
+                <div className="inline-flex max-w-full flex-wrap break-words rounded-md bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-800 ring-1 ring-teal-200/80 tabular-nums">
+                  {limitText}
+                </div>
+              )}
+              {!editingCondition && entry.condition && (
+                <div className="inline-flex max-w-full flex-wrap break-words rounded-md bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700 ring-1 ring-violet-200/70">
+                  {entry.condition}
+                </div>
+              )}
             </div>
           )}
 

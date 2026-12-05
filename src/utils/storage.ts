@@ -12,6 +12,7 @@ import {
   Owner,
 } from '../types';
 import { createDefaultBanks, createId } from '../data/defaultBanks';
+import { parseMaxCashback } from './cashbackLimit';
 
 const BANKS_STORAGE_KEY = 'family-cashback-banks-v1';
 const CUSTOM_MERCHANTS_STORAGE_KEY = 'family-cashback-custom-merchants-v1';
@@ -79,6 +80,7 @@ function sanitizeCategory(raw: unknown): {
   const tagResult = migrateLegacyTag(item.tag, rawName);
   const condition =
     typeof item.condition === 'string' ? item.condition.trim() : '';
+  const maxCashback = parseMaxCashback(item.maxCashback);
 
   return {
     category: {
@@ -88,6 +90,7 @@ function sanitizeCategory(raw: unknown): {
       tag: tagResult.tag,
       selected: Boolean(item.selected),
       ...(condition ? { condition } : {}),
+      ...(maxCashback !== null ? { maxCashback } : {}),
     },
     migrated: tagResult.migrated,
   };

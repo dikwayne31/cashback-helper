@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { Bank, CategoryItem, PeriodMode, TAG_EMOJI } from '../types';
+import { formatSelectionLimitBadge } from '../utils/cashbackLimit';
 import { formatPercent, getOverlapInfo } from '../utils/overlap';
 import {
   RecognizedCategory,
@@ -454,8 +455,13 @@ export function BankCard({
                 'border-slate-200/70 bg-slate-100/85 hover:border-slate-300/80 hover:bg-slate-100';
             }
 
+            const limitBadge = formatSelectionLimitBadge(
+              category.maxCashback,
+              category.percent
+            );
             const hasSecondaryRow = Boolean(
-              category.condition ||
+              limitBadge ||
+                category.condition ||
                 (overlap && (isCovered || isBetterThanSelected || isBetterAvailable))
             );
 
@@ -563,6 +569,18 @@ export function BankCard({
 
                 {hasSecondaryRow && (
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-5.5">
+                    {limitBadge && (
+                      <div
+                        className={`inline-flex max-w-full flex-wrap break-words rounded-md px-1.5 py-0.5 text-[11px] font-medium tabular-nums ${
+                          isCovered
+                            ? 'bg-slate-200/60 text-slate-400'
+                            : 'bg-teal-50 text-teal-800 ring-1 ring-teal-200/80'
+                        }`}
+                      >
+                        {limitBadge}
+                      </div>
+                    )}
+
                     {category.condition && (
                       <div
                         className={`inline-flex max-w-full flex-wrap break-words rounded-md px-1.5 py-0.5 text-[11px] font-medium ${

@@ -7,6 +7,7 @@ import {
 import { compressImageToJpegBase64 } from '../utils/imageCompression';
 import { normalizeName } from '../utils/overlap';
 import { migrateLegacyTag } from '../utils/storage';
+import { parseMaxCashback } from '../utils/cashbackLimit';
 
 export function buildCashbackRecognitionPrompt(
   hasCreditCard = false
@@ -15,16 +16,32 @@ export function buildCashbackRecognitionPrompt(
     ? 'ПРАВИЛО ПО КРЕДИТНЫМ КАРТАМ: считывай категории для кредитных карт как обычно. Если на скриншоте указано, что категория действует только по кредитной карте / для кредитки, сохраняй пометку «(кредитка)» в поле "rawName".'
     : 'ПРАВИЛО ПО КРЕДИТНЫМ КАРТАМ (СТРОГО): ПРОПУСКАЙ и НЕ ВКЛЮЧАЙ в ответ любые категории кэшбэка, на которых есть пометка, что они действуют только по кредитной карте / по кредитке / для кредитных карт.';
 
-  return `На этих изображениях скриншоты выбора категорий кэшбэка одного банка (возможно, это прокрутка одного длинного экрана с перекрытием). Извлеки все категории и проценты, объедини их в единый список и УДАЛИ ДУБЛИКАТЫ. Для каждой категории подбери один нормализованный тег из списка: [${NORMALIZED_TAGS.join(', ')}]. РАЗДЕЛЕНИЕ ТЕГОВ РАЗВЛЕЧЕНИЙ И ИСКУССТВА: «Развлечения» ставь для кино, парков развлечений, аквапарков, боулинга, концертов, билетов (MCC 7829, 7832, 7922, 7929, 7932–7933, 7996, 7998–7999); «Искусство и музеи» ставь для выставок, музеев, галерей, антиквариата, товаров для творчества (MCC 5932, 5937, 5970–5973, 7991). ВАЖНОЕ ПРАВИЛО ПО ТЕГАМ (СТРОГО): любые брендовые сервисы, конкретные магазины, клиники, доставки и экосистемные категории (например, «Альфа-Тревел», «Туту Отели», «Яндекс Путешествия», «Озон Тревел», «Пятёрочка», «Дикси Доставка», «Перекрёсток Доставка», «Магнит», «ВкусВилл», «МЕДСИ», «Tasty Coffee» и любые другие категории с названием конкретного бренда или сервиса) должны ВСЕГДА получать тег «Бренды». Общие теги («Путешествия», «Супермаркеты», «Аптеки», «Кафе», «Одежда», «Транспорт» и др.) ставь ТОЛЬКО универсальным банковским категориям без привязки к одному бренду/сервису. ${creditCardRule} УСЛОВИЯ И ЛИМИТЫ: если на скриншоте рядом с категорией указано условие или лимит (например, «от 1 000 ₽», «до 3 000 ₽», «только по QR / СБП»), извлеки его кратко (до 30 символов) в необязательное поле "condition". Если условия нет — не заполняй "condition" или оставь пустую строку. Верни строго JSON-массив объектов: [{"rawName": "string", "percent": number, "tag": "string", "condition": "string"}].`;
+  return `На этих изображениях скриншоты выбора категорий кэшбэка одного банка (возможно, это прокрутка одного длинного экрана с перекрытием). Извлеки все категории и проценты, объедини их в единый список и УДАЛИ ДУБЛИКАТЫ. Для каждой категории подбери один нормализованный тег из списка: [${NORMALIZED_TAGS.join(', ')}]. РАЗДЕЛЕНИЕ ТЕГОВ РАЗВЛЕЧЕНИЙ И ИСКУССТВА: «Развлечения» ставь для кино, парков развлечений, аквапарков, боулинга, концертов, билетов (MCC 7829, 7832, 7922, 7929, 7932–7933, 7996, 7998–7999); «Искусство и музеи» ставь для выставок, музеев, галерей, антиквариата, товаров для творчества (MCC 5932, 5937, 5970–5973, 7991). ВАЖНОЕ ПРАВИЛО ПО ТЕГАМ (СТРОГО): любые брендовые сервисы, конкретные магазины, клиники, доставки и экосистемные категории (например, «Альфа-Тревел», «Туту Отели», «Яндекс Путешествия», «Озон Тревел», «Пятёрочка», «Дикси Доставка», «Перекрёсток Доставка», «Магнит», «ВкусВилл», «МЕДСИ», «Tasty Coffee» и любые другие категории с названием конкретного бренда или сервиса) должны ВСЕГДА получать тег «Бренды». Общие теги («Путешествия», «Супермаркеты», «Аптеки», «Кафе», «Одежда», «Транспорт» и др.) ставь ТОЛЬКО универсальным банковским категориям без привязки к одному бренду/сервису. ${creditCardRule} ИНДИВИДУАЛЬНЫЙ ЛИМИТ КЭШБЭКА ПО КАТЕГОРИИ (maxCashback): если на скриншоте у конкретной категории указано ограничение суммы кэшбэка (например, «макс. 1 000 ₽», «до 500 ₽», «не более 1000 руб.»), распознай это целое число в рублях в поле "maxCashback". Если индивидуального лимита у категории нет — возвращай null. СТРОГО: не путай индивидуальный лимит конкретной категории с общим месячным лимитом кэшбэка банка в шапке экрана (общий лимит банка не записывай в "maxCashback"). ПРОЧИЕ УСЛОВИЯ И ОГРАНИЧЕНИЯ: если на скриншоте рядом с категорией указано другое условие (например, «от 1 000 ₽», «только по QR / СБП»), извлеки его кратко (до 30 символов) в необязательное поле "condition", не дублируя туда сумму из "maxCashback". Если условия нет — не заполняй "condition" или оставь пустую строку. Верни строго JSON-массив объектов: [{"rawName": "string", "percent": number, "tag": "string", "condition": "string", "maxCashback": number | null}].`;
 }
 
 export const GEMINI_PROMPT = buildCashbackRecognitionPrompt(false);
+
+const CASHBACK_RECOGNITION_SCHEMA: Record<string, unknown> = {
+  type: 'ARRAY',
+  items: {
+    type: 'OBJECT',
+    properties: {
+      rawName: { type: 'STRING' },
+      percent: { type: 'NUMBER' },
+      tag: { type: 'STRING' },
+      condition: { type: 'STRING', nullable: true },
+      maxCashback: { type: 'INTEGER', nullable: true },
+    },
+    required: ['rawName', 'percent', 'tag', 'maxCashback'],
+  },
+};
 
 export interface RecognizedCategory {
   rawName: string;
   percent: number;
   tag: NormalizedTag;
   condition?: string;
+  maxCashback?: number | null;
 }
 
 export interface GeminiMccLookupResult {
@@ -95,8 +112,9 @@ async function callGeminiJson(params: {
   apiKey: string;
   model: string;
   emptyResponseMessage: string;
+  responseSchema?: Record<string, unknown>;
 }): Promise<unknown> {
-  const { parts, apiKey, model, emptyResponseMessage } = params;
+  const { parts, apiKey, model, emptyResponseMessage, responseSchema } = params;
 
   const trimmedKey = apiKey.trim();
   if (!trimmedKey) {
@@ -120,6 +138,7 @@ async function callGeminiJson(params: {
         generationConfig: {
           responseMimeType: 'application/json',
           temperature: 0.1,
+          ...(responseSchema ? { responseSchema } : {}),
         },
       }),
     });
@@ -216,6 +235,7 @@ export async function recognizeCashbackScreenshots(params: {
     model,
     emptyResponseMessage:
       'Gemini вернул пустой ответ. Попробуйте более чёткие скриншоты.',
+    responseSchema: CASHBACK_RECOGNITION_SCHEMA,
   });
 
   if (!Array.isArray(parsed)) {
@@ -234,15 +254,28 @@ export async function recognizeCashbackScreenshots(params: {
     const tag = matchTag(obj.tag, rawName);
     const condition =
       typeof obj.condition === 'string' ? obj.condition.trim().slice(0, 120) : '';
+    const maxCashback = parseMaxCashback(obj.maxCashback);
     const dedupeKey = `${normalizeName(rawName)}::${percent}`;
 
-    if (!deduped.has(dedupeKey)) {
+    const existing = deduped.get(dedupeKey);
+    if (!existing) {
       deduped.set(dedupeKey, {
         rawName,
         percent,
         tag,
         ...(condition ? { condition } : {}),
+        ...(maxCashback !== null ? { maxCashback } : {}),
       });
+    } else {
+      if (!existing.condition && condition) {
+        existing.condition = condition;
+      }
+      if (
+        (existing.maxCashback === undefined || existing.maxCashback === null) &&
+        maxCashback !== null
+      ) {
+        existing.maxCashback = maxCashback;
+      }
     }
   }
 

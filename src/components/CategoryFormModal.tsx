@@ -6,6 +6,11 @@ import {
   NormalizedTag,
   TAG_EMOJI,
 } from '../types';
+import {
+  calculateMaxSpend,
+  formatRubles,
+  parseMaxCashback,
+} from '../utils/cashbackLimit';
 
 interface CategoryFormModalProps {
   isOpen: boolean;
@@ -16,6 +21,7 @@ interface CategoryFormModalProps {
     percent: number;
     tag: NormalizedTag;
     condition?: string;
+    maxCashback?: number | null;
   }) => void;
   onClose: () => void;
 }
@@ -30,6 +36,7 @@ export function CategoryFormModal({
   const [rawName, setRawName] = useState('');
   const [percent, setPercent] = useState('5');
   const [tag, setTag] = useState<NormalizedTag>('Супермаркеты');
+  const [maxCashback, setMaxCashback] = useState('');
   const [condition, setCondition] = useState('');
   const [error, setError] = useState('');
 
@@ -39,17 +46,30 @@ export function CategoryFormModal({
       setRawName(editingCategory.rawName);
       setPercent(String(editingCategory.percent));
       setTag(editingCategory.tag);
+      setMaxCashback(
+        editingCategory.maxCashback && editingCategory.maxCashback > 0
+          ? String(editingCategory.maxCashback)
+          : ''
+      );
       setCondition(editingCategory.condition ?? '');
     } else {
       setRawName('');
       setPercent('5');
       setTag('Супермаркеты');
+      setMaxCashback('');
       setCondition('');
     }
     setError('');
   }, [isOpen, editingCategory]);
 
   if (!isOpen) return null;
+
+  const parsedPreviewPercent = Number(percent.replace(',', '.'));
+  const parsedPreviewLimit = parseMaxCashback(maxCashback);
+  const previewMaxSpend =
+    Number.isFinite(parsedPreviewPercent) && parsedPreviewPercent > 0
+      ? calculateMaxSpend(parsedPreviewLimit, parsedPreviewPercent)
+      : null;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -64,11 +84,23 @@ export function CategoryFormModal({
       return;
     }
 
+    const trimmedMaxCashback = maxCashback.trim();
+    const parsedMaxCashback = trimmedMaxCashback
+      ? parseMaxCashback(trimmedMaxCashback)
+      : null;
+    if (trimmedMaxCashback && parsedMaxCashback === null) {
+      setError(
+        'Укажите корректный лимит кэшбэка (целое число больше 0) или оставьте поле пустым'
+      );
+      return;
+    }
+
     const trimmedCondition = condition.trim();
     onSave({
       rawName: trimmed,
       percent: Math.round(normalizedPercent * 100) / 100,
       tag,
+      maxCashback: parsedMaxCashback,
       ...(trimmedCondition ? { condition: trimmedCondition } : {}),
     });
   };
@@ -159,6 +191,33 @@ export function CategoryFormModal({
                 ))}
               </select>
             </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="cat-max-cashback"
+              className="mb-1.5 block text-sm font-medium text-slate-700"
+            >
+              Лимит кэшбэка по категории, ₽
+            </label>
+            <input
+              id="cat-max-cashback"
+              type="text"
+              inputMode="numeric"
+              value={maxCashback}
+              onChange={(e) => setMaxCashback(e.target.value)}
+              placeholder="Например: 1000"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 tabular-nums outline-hidden transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+            />
+            <p className="mt-1 text-xs text-slate-500">
+              Если есть ограничение именно на эту категорию, например 1000
+              {previewMaxSpend !== null && previewMaxSpend > 0 && (
+                <span className="font-medium text-teal-700">
+                  {' '}
+                  · покупки до {formatRubles(previewMaxSpend)}
+                </span>
+              )}
+            </p>
           </div>
 
           <div>

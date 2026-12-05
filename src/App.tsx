@@ -572,11 +572,18 @@ export function App() {
     percent: number;
     tag: NormalizedTag;
     condition?: string;
+    maxCashback?: number | null;
   }) => {
     const targetBank = categoryModalState.bank;
     if (!targetBank) return;
 
     const cleanCondition = data.condition?.trim();
+    const cleanMaxCashback =
+      typeof data.maxCashback === 'number' &&
+      Number.isFinite(data.maxCashback) &&
+      data.maxCashback > 0
+        ? Math.round(data.maxCashback)
+        : null;
     const targetPeriod = categoryModalState.period;
 
     if (categoryModalState.editingCategory) {
@@ -595,6 +602,11 @@ export function App() {
           } else {
             delete nextCat.condition;
           }
+          if (cleanMaxCashback !== null) {
+            nextCat.maxCashback = cleanMaxCashback;
+          } else {
+            delete nextCat.maxCashback;
+          }
           return nextCat;
         })
       );
@@ -606,6 +618,7 @@ export function App() {
         tag: data.tag,
         selected: false,
         ...(cleanCondition ? { condition: cleanCondition } : {}),
+        ...(cleanMaxCashback !== null ? { maxCashback: cleanMaxCashback } : {}),
       };
       updateBankCategoriesInPeriod(targetPeriod, targetBank.id, (cats) => [
         ...cats,
@@ -770,6 +783,11 @@ export function App() {
         tag: item.tag,
         selected: false,
         ...(item.condition ? { condition: item.condition } : {}),
+        ...(typeof item.maxCashback === 'number' &&
+        Number.isFinite(item.maxCashback) &&
+        item.maxCashback > 0
+          ? { maxCashback: Math.round(item.maxCashback) }
+          : {}),
       });
     }
 

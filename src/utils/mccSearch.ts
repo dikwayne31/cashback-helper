@@ -31,6 +31,7 @@ export interface PaymentCardRecommendation {
   rawName: string;
   percent: number;
   condition?: string;
+  maxCashback?: number | null;
   bankNote: string;
   matchType: 'brand' | 'tag' | 'all';
 }
@@ -225,6 +226,7 @@ export function findBestPaymentCards(
           rawName: cat.rawName,
           percent: cat.percent,
           condition: cat.condition,
+          maxCashback: cat.maxCashback,
           bankNote: bank.note,
           matchType: 'brand',
         });
@@ -246,6 +248,7 @@ export function findBestPaymentCards(
           rawName: cat.rawName,
           percent: cat.percent,
           condition: cat.condition,
+          maxCashback: cat.maxCashback,
           bankNote: bank.note,
           matchType: 'tag',
         });
@@ -258,6 +261,7 @@ export function findBestPaymentCards(
           rawName: cat.rawName,
           percent: cat.percent,
           condition: cat.condition,
+          maxCashback: cat.maxCashback,
           bankNote: bank.note,
           matchType: 'all',
         });
