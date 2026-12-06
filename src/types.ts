@@ -111,3 +111,5 @@ export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 export type SyncStatus = 'unconfigured' | 'syncing' | 'synced' | 'offline';
 
 export type ActiveTab = 'selection' | 'cheatsheet';
+
+export type ThemeMode = 'light' | 'dark' | 'system';

@@ -2,10 +2,12 @@ import {
   Cloud,
   CloudOff,
   Loader2,
+  Moon,
   RotateCcw,
   Settings,
   Sparkles,
   Store,
+  Sun,
 } from 'lucide-react';
 import { ActiveTab, PeriodMode, SyncStatus } from '../types';
 
@@ -17,6 +19,8 @@ interface HeaderProps {
   hasApiKey: boolean;
   syncStatus: SyncStatus;
   syncError: string;
+  resolvedTheme: 'light' | 'dark';
+  onToggleTheme: () => void;
   onSyncBadgeClick: () => void;
   onOpenSettings: () => void;
   onOpenClearMonth: () => void;
@@ -39,7 +43,7 @@ function SyncStatusBadge({
         type="button"
         onClick={onClick}
         title="Данные синхронизированы с Supabase (нажмите для обновления)"
-        className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100"
+        className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
       >
         <Cloud className="h-3.5 w-3.5 shrink-0" />
         {compact ? (
@@ -58,7 +62,7 @@ function SyncStatusBadge({
     return (
       <span
         title="Идёт синхронизация с Supabase..."
-        className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700"
+        className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
       >
         <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
         {compact ? (
@@ -83,7 +87,7 @@ function SyncStatusBadge({
             ? `Офлайн (${error}). Нажмите, чтобы повторить синхронизацию`
             : 'Офлайн — используются локальные данные. Нажмите для повтора'
         }
-        className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 transition hover:bg-amber-100"
+        className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 transition hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25"
       >
         <CloudOff className="h-3.5 w-3.5 shrink-0" />
         <span>Офлайн</span>
@@ -96,9 +100,9 @@ function SyncStatusBadge({
       type="button"
       onClick={onClick}
       title="Локальный режим — укажите Supabase URL и Anon Key в Настройках для облачной синхронизации"
-      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-200/70"
+      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-200/70 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
     >
-      <CloudOff className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+      <CloudOff className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
       <span>Офлайн</span>
     </button>
   );
@@ -112,6 +116,8 @@ export function Header({
   hasApiKey,
   syncStatus,
   syncError,
+  resolvedTheme,
+  onToggleTheme,
   onSyncBadgeClick,
   onOpenSettings,
   onOpenClearMonth,
@@ -120,31 +126,36 @@ export function Header({
     activePeriod === 'next'
       ? 'Очистить следующий месяц'
       : 'Очистить текущий месяц';
+  const themeTooltip =
+    resolvedTheme === 'dark'
+      ? 'Переключить на светлую тему'
+      : 'Переключить на тёмную тему';
+
   return (
     <header
-      className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md"
+      className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90"
       style={{ paddingTop: 'env(safe-area-inset-top)' }}
     >
       <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <img
               src="./icons/icon-192.png?v=2"
               alt="Семейный кэшбэк"
-              className="h-9 w-9 shrink-0 rounded-xl border border-slate-200/80 bg-white object-contain shadow-xs"
+              className="h-9 w-9 shrink-0 rounded-xl border border-slate-200/80 bg-white object-contain shadow-xs dark:border-slate-700"
             />
             <div className="min-w-0">
-              <h1 className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+              <h1 className="truncate text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-lg">
                 Семейный кэшбэк
               </h1>
-              <p className="hidden text-xs text-slate-500 sm:block">
+              <p className="hidden text-xs text-slate-500 dark:text-slate-400 sm:block">
                 Умный подбор категорий без пересечений
               </p>
             </div>
           </div>
 
           {/* Мобильный индикатор статуса + иконки быстрых действий */}
-          <div className="flex items-center gap-1.5 sm:hidden">
+          <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
             <SyncStatusBadge
               status={syncStatus}
               error={syncError}
@@ -153,9 +164,22 @@ export function Header({
             />
             <button
               type="button"
+              onClick={onToggleTheme}
+              title={themeTooltip}
+              className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              aria-label={themeTooltip}
+            >
+              {resolvedTheme === 'dark' ? (
+                <Sun className="h-4 w-4 text-amber-400" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
+            </button>
+            <button
+              type="button"
               onClick={onOpenClearMonth}
               title={clearMonthTooltip}
-              className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-50"
+              className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
               aria-label={clearMonthTooltip}
             >
               <RotateCcw className="h-4 w-4" />
@@ -164,7 +188,7 @@ export function Header({
               type="button"
               onClick={onOpenSettings}
               title="Настройки"
-              className="relative rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-50"
+              className="relative rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
               aria-label="Настройки"
             >
               <Settings className="h-4 w-4" />
@@ -177,7 +201,7 @@ export function Header({
 
         {/* Переключатель двух основных вкладок */}
         <nav
-          className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 sm:flex sm:items-center"
+          className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800 sm:flex sm:items-center"
           aria-label="Основные разделы"
         >
           <button
@@ -185,11 +209,11 @@ export function Header({
             onClick={() => onTabChange('selection')}
             className={`flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition ${
               activeTab === 'selection'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
             }`}
           >
-            <Sparkles className="h-4 w-4 shrink-0 text-emerald-600" />
+            <Sparkles className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <span>Выбор кэшбэка</span>
           </button>
 
@@ -198,17 +222,17 @@ export function Header({
             onClick={() => onTabChange('cheatsheet')}
             className={`flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition ${
               activeTab === 'cheatsheet'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
             }`}
           >
-            <Store className="h-4 w-4 shrink-0 text-indigo-600" />
+            <Store className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
             <span>Шпаргалка</span>
             <span
               className={`rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums ${
                 activeTab === 'cheatsheet'
-                  ? 'bg-indigo-100 text-indigo-700'
-                  : 'bg-slate-200/80 text-slate-700'
+                  ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300'
+                  : 'bg-slate-200/80 text-slate-700 dark:bg-slate-700/80 dark:text-slate-300'
               }`}
             >
               {selectedCount}
@@ -226,9 +250,23 @@ export function Header({
 
           <button
             type="button"
+            onClick={onToggleTheme}
+            title={themeTooltip}
+            aria-label={themeTooltip}
+            className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            {resolvedTheme === 'dark' ? (
+              <Sun className="h-4 w-4 text-amber-400" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={onOpenClearMonth}
             title={clearMonthTooltip}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-rose-500/40 dark:hover:bg-rose-500/15 dark:hover:text-rose-300"
           >
             <RotateCcw className="h-4 w-4" />
             <span>Очистить месяц</span>
@@ -237,7 +275,7 @@ export function Header({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="relative inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            className="relative inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             <Settings className="h-4 w-4" />
             <span>Настройки</span>

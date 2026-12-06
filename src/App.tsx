@@ -10,6 +10,7 @@ import {
   Owner,
   PeriodMode,
   SyncStatus,
+  ThemeMode,
 } from './types';
 import { createDefaultBanks, createId } from './data/defaultBanks';
 import {
@@ -19,12 +20,14 @@ import {
   loadNextMonthPinnedIds,
   loadPinnedCategoryIds,
   loadSettings,
+  loadThemeMode,
   saveBanks,
   saveCustomMerchants,
   saveNextMonthCategories,
   saveNextMonthPinnedIds,
   savePinnedCategoryIds,
   saveSettings,
+  saveThemeMode,
 } from './utils/storage';
 import { normalizeName } from './utils/overlap';
 import { autoSelectCategories } from './utils/autoSelect';
@@ -62,6 +65,22 @@ function getBanksForPeriod(
   }));
 }
 
+function applyTheme(mode: ThemeMode): 'light' | 'dark' {
+  const prefersDark =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const isDark = mode === 'dark' || (mode === 'system' && prefersDark);
+  if (typeof document !== 'undefined') {
+    document.documentElement.classList.toggle('dark', isDark);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', isDark ? '#0f172a' : '#f8fafc');
+    }
+  }
+  return isDark ? 'dark' : 'light';
+}
+
 export function App() {
   const [banks, setBanks] = useState<Bank[]>(() => loadBanks());
   const [nextMonthCategoriesByBank, setNextMonthCategoriesByBank] =
@@ -78,6 +97,10 @@ export function App() {
     loadCustomMerchants()
   );
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => loadThemeMode());
+  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(() =>
+    applyTheme(themeMode)
+  );
   const [activeTab, setActiveTab] = useState<ActiveTab>('selection');
   const [selectionPeriod, setSelectionPeriod] = useState<PeriodMode>('current');
   // По умолчанию при открытии приложения «Шпаргалка» всегда показывает Текущий месяц
@@ -95,6 +118,7 @@ export function App() {
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [clearMonthOpen, setClearMonthOpen] = useState(false);
+  const [autoSelectOpen, setAutoSelectOpen] = useState(false);
   const [resetSelectionOpen, setResetSelectionOpen] = useState(false);
   const [resetBanksOpen, setResetBanksOpen] = useState(false);
   const [promoteNextMonthOpen, setPromoteNextMonthOpen] = useState(false);
@@ -248,6 +272,33 @@ export function App() {
     },
     []
   );
+
+  // Локальное сохранение и применение темы оформления (без отправки в Supabase)
+  useEffect(() => {
+    saveThemeMode(themeMode);
+    setResolvedTheme(applyTheme(themeMode));
+
+    if (
+      themeMode !== 'system' ||
+      typeof window === 'undefined' ||
+      typeof window.matchMedia !== 'function'
+    ) {
+      return;
+    }
+
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleChange = () => {
+      setResolvedTheme(applyTheme('system'));
+    };
+    mediaQuery.addEventListener('change', handleChange);
+    return () => {
+      mediaQuery.removeEventListener('change', handleChange);
+    };
+  }, [themeMode]);
+
+  const handleQuickToggleTheme = () => {
+    setThemeMode(resolvedTheme === 'dark' ? 'light' : 'dark');
+  };
 
   // Сохранение настроек и первичная/повторная загрузка из Supabase при смене ключей
   useEffect(() => {
@@ -670,7 +721,7 @@ export function App() {
     }
   };
 
-  const handleAutoSelect = () => {
+  const runAutoSelect = () => {
     const nextBanks = autoSelectCategories(selectionBanks);
     const chosenCount = nextBanks.reduce(
       (sum, b) => sum + b.categories.filter((c) => c.selected).length,
@@ -689,12 +740,21 @@ export function App() {
       setNextMonthCategoriesByBank(nextMap);
     }
 
+    setAutoSelectOpen(false);
     notify(
       chosenCount > 0
         ? `Автоподбор завершён: выбрано категорий — ${chosenCount}`
         : 'Нет доступных категорий для автоподбора',
       chosenCount > 0 ? 'success' : 'info'
     );
+  };
+
+  const handleAutoSelectClick = () => {
+    if (selectionSelectedCount === 0) {
+      runAutoSelect();
+      return;
+    }
+    setAutoSelectOpen(true);
   };
 
   const handleResetSelectionClick = () => {
@@ -854,7 +914,7 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-12 text-slate-900">
+    <div className="min-h-screen bg-slate-50 pb-12 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <Header
         activeTab={activeTab}
         activePeriod={activePeriod}
@@ -863,6 +923,8 @@ export function App() {
         hasApiKey={Boolean(settings.geminiApiKey.trim())}
         syncStatus={syncStatus}
         syncError={syncError}
+        resolvedTheme={resolvedTheme}
+        onToggleTheme={handleQuickToggleTheme}
         onSyncBadgeClick={handleSyncBadgeClick}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenClearMonth={() => setClearMonthOpen(true)}
@@ -878,7 +940,7 @@ export function App() {
             apiKey={settings.geminiApiKey}
             model={settings.geminiModel}
             onToggleCategory={handleToggleCategory}
-            onAutoSelectClick={handleAutoSelect}
+            onAutoSelectClick={handleAutoSelectClick}
             onResetSelectionClick={handleResetSelectionClick}
             onPromoteNextMonthClick={() => setPromoteNextMonthOpen(true)}
             onAddCategoryClick={(bank) =>
@@ -950,6 +1012,8 @@ export function App() {
         isOpen={settingsOpen}
         settings={settings}
         banks={banks}
+        themeMode={themeMode}
+        onChangeThemeMode={setThemeMode}
         onSaveSettings={(next) => {
           setSettings(next);
           notify('Настройки сохранены', 'success');
@@ -1039,13 +1103,27 @@ export function App() {
       />
 
       <ConfirmModal
-        isOpen={resetSelectionOpen}
-        title="Сбросить выбранные категории?"
-        description={`Будет снято выделение со всех выбранных категорий (${selectionSelectedCount}) в периоде «${
-          selectionPeriod === 'next' ? 'Следующий месяц' : 'Текущий месяц'
-        }». Сами категории и банки останутся в списке.`}
-        confirmLabel="Сбросить выбор"
+        isOpen={autoSelectOpen}
+        title="Запустить автоподбор?"
+        description={`Текущий выбор (${selectionSelectedCount} шт.) за ${
+          selectionPeriod === 'next' ? 'Следующий' : 'Текущий'
+        } месяц будет перезаписан`}
+        confirmLabel="Перезаписать"
+        cancelLabel="Отмена"
         variant="warning"
+        onConfirm={runAutoSelect}
+        onCancel={() => setAutoSelectOpen(false)}
+      />
+
+      <ConfirmModal
+        isOpen={resetSelectionOpen}
+        title="Сбросить выбор?"
+        description={`Будут сняты галочки со всех выбранных категорий (${selectionSelectedCount} шт.) за ${
+          selectionPeriod === 'next' ? 'Следующий' : 'Текущий'
+        } месяц`}
+        confirmLabel="Сбросить"
+        cancelLabel="Отмена"
+        variant="danger"
         onConfirm={handleConfirmResetSelection}
         onCancel={() => setResetSelectionOpen(false)}
       />
@@ -1076,10 +1154,10 @@ export function App() {
           <div
             className={`rounded-xl px-4 py-2.5 text-sm font-medium shadow-lg ring-1 ${
               toast.tone === 'success'
-                ? 'bg-emerald-900 text-white ring-emerald-700'
+                ? 'bg-emerald-900 text-white ring-emerald-700 dark:bg-emerald-950 dark:text-emerald-100 dark:ring-emerald-700/80'
                 : toast.tone === 'warning'
-                  ? 'bg-amber-900 text-amber-50 ring-amber-700'
-                  : 'bg-slate-900 text-white ring-slate-700'
+                  ? 'bg-amber-900 text-amber-50 ring-amber-700 dark:bg-amber-950 dark:text-amber-100 dark:ring-amber-700/80'
+                  : 'bg-slate-900 text-white ring-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:ring-slate-600'
             }`}
           >
             {toast.message}

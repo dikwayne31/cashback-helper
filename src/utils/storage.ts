@@ -10,6 +10,7 @@ import {
   NormalizedTag,
   OWNERS,
   Owner,
+  ThemeMode,
 } from '../types';
 import { createDefaultBanks, createId } from '../data/defaultBanks';
 import { parseMaxCashback } from './cashbackLimit';
@@ -24,6 +25,7 @@ const NEXT_MONTH_PINNED_IDS_STORAGE_KEY =
   'family-cashback-next-month-pinned-ids-v1';
 const SELECTION_OWNERS_STORAGE_KEY = 'family-cashback-selection-owners-v1';
 const COLLAPSED_TAGS_STORAGE_KEY = 'family-cashback-collapsed-tags-v1';
+export const THEME_STORAGE_KEY = 'family-cashback-theme-v1';
 const CURRENT_SETTINGS_VERSION = 2;
 
 const VALID_TAGS = new Set<string>(NORMALIZED_TAGS);
@@ -505,6 +507,26 @@ export function saveCollapsedTags(tags: NormalizedTag[]): void {
       new Set(tags.filter((tag) => VALID_TAGS.has(tag)))
     );
     localStorage.setItem(COLLAPSED_TAGS_STORAGE_KEY, JSON.stringify(unique));
+  } catch {
+    // Игнорируем ошибку квоты или недоступности localStorage
+  }
+}
+
+export function loadThemeMode(): ThemeMode {
+  try {
+    const raw = localStorage.getItem(THEME_STORAGE_KEY);
+    if (raw === 'light' || raw === 'dark' || raw === 'system') {
+      return raw;
+    }
+    return 'system';
+  } catch {
+    return 'system';
+  }
+}
+
+export function saveThemeMode(mode: ThemeMode): void {
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, mode);
   } catch {
     // Игнорируем ошибку квоты или недоступности localStorage
   }
