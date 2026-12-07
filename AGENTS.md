@@ -1,0 +1,59 @@
+# AGENTS.md — Семейный кэшбэк (`cashback-helper`)
+
+## 1. Проект и стек
+Клиентское SPA/PWA-приложение без собственного бэкенда для семейного подбора кэшбэка и быстрой шпаргалки у кассы.
+Стек: React 19 + TypeScript (strict) + Vite 7 + Tailwind CSS v4 + Lucide Icons; облако `@supabase/supabase-js`; OCR и поиск MCC через Gemini REST API; клиентский экспорт через `exceljs` и `pdfmake` (lazy import).
+Деплой: GitHub Pages (`https://dikwayne31.github.io/cashback-helper/`) через `.github/workflows/deploy.yml` при push в `main`.
+
+## 2. Команды
+- Сборка и проверка типов (обязательна перед коммитом): `npm.cmd run build` (`tsc -b && vite build`; `strict`, `noUnusedLocals`, `noUnusedParameters`).
+- Dev-сервер: `npm.cmd run dev` (или `npm run dev`) / предпросмотр: `npm.cmd run preview`.
+- Локальный портативный Git (Windows): `& "$env:LOCALAPPDATA\Programs\git\cmd\git.exe" <cmd>`.
+
+## 3. Карта файлов (`src/` и `public/`)
+- `index.html` — PWA/iOS meta-теги, относительные иконки `./`, pre-render скрипт темы (`dark` без мигания).
+- `public/manifest.json` — PWA-манифест (`start_url: "./"`, `scope: "./"`, `standalone`, иконки `?v=2`).
+- `public/sw.js` — Service Worker (`family-cashback-v3`): кэширует статику, пропускает внешние API и `/src/`.
+- `public/icons/*` — PNG-иконки PWA/iOS/favicon на белом фоне (`192`, `512`, `maskable`, `apple-touch-icon`, `favicon`).
+- `src/main.tsx` — точка входа React и регистрация `${import.meta.env.BASE_URL}sw.js`.
+- `src/index.css` — Tailwind v4, `@custom-variant dark`, скроллбары и базовые стили темы.
+- `src/types.ts` — типы (`Owner`, 19 `NORMALIZED_TAGS`, `LEGACY_TAG_MAP`, `Bank`, `CategoryItem`, `PeriodMode`, `ThemeMode`).
+- `src/App.tsx` — корневое состояние (оба месяца, `pinnedIds`, `customMerchants`), offline-first + Supabase sync, модалки.
+- `src/data/defaultBanks.ts` — `createId()` и стартовый справочник банков Димы и Ани (`createDefaultBanks`).
+- `src/data/mccDatabase.ts` — офлайн-справочник ~150 российских магазинов/MCC, маппинг на теги и предупреждения.
+- `src/services/gemini.ts` — Gemini REST API v1beta, `buildCashbackRecognitionPrompt(hasCreditCard)`, `maxCashback`, ИИ-поиск MCC.
+- `src/services/supabaseSync.ts` — кэшируемый клиент, `fetchCloudBanks` / `saveCloudBanks` в `app_state` (`id = 'main'`).
+- `src/utils/storage.ts` — работа с `localStorage`, санитизация и миграция тегов/настроек v2 (`sanitize*WithMeta`).
+- `src/utils/overlap.ts` — `normalizeName()`, `normalizeCategoryName()`, `getOverlapInfo()` (пересечения между банками).
+- `src/utils/cashbackLimit.ts` — парсинг `maxCashback`, расчёт макс. суммы покупок и форматирование бейджей лимита.
+- `src/utils/autoSelect.ts` — детерминированный автоподбор лучших категорий по слотам банков без дублей.
+- `src/utils/mccSearch.ts` — поиск по встроенной и `customMerchants` базам, подбор лучших выбранных карт (`findBestPaymentCards`).
+- `src/utils/imageCompression.ts` — клиентское сжатие скриншотов через Canvas (до `1200px`, JPEG `0.75`, белый фон).
+- `src/utils/formatChatExport.ts` — форматирование текстовой шпаргалки для мессенджеров с учётом периода и заметок.
+- `src/utils/exportHelpers.ts` — расчёт дат/имён файлов (`cashback-YYYY-MM`) для `current`/`next` и `triggerBlobDownload`.
+- `src/utils/exportExcel.ts` — ленивая генерация светлого `.xlsx` (`exceljs`, 2 листа: «Шпаргалка» и «Все категории»).
+- `src/utils/exportPdf.ts` — ленивая генерация светлого A4 PDF (`pdfmake` + `vfs_fonts` `Roboto` для кириллицы).
+- `src/components/Header.tsx` — липкая шапка, вкладки, `SyncStatusBadge`, переключение темы, «Очистить месяц», настройки.
+- `src/components/SelectionTab.tsx` — вкладка «Выбор кэшбэка»: период `Текущий/Следующий`, перенос месяца, фильтр владельцев, автоподбор.
+- `src/components/BankCard.tsx` — карточка банка: бейдж «Кредитка», загрузка до 5 скринов, категории, лимиты и пересечения.
+- `src/components/CheatsheetTab.tsx` — вкладка «Шпаргалка»: период, поиск, меню «Скачать», блок «Закреплённые», аккордеон по тегам.
+- `src/components/MerchantMccLookup.tsx` — поиск «Чем платить в магазине?», подходящие карты, ИИ-поиск MCC, свои магазины.
+- `src/components/AllMerchantsModal.tsx` — модалка со списком всех магазинов (встроенная база + «Мои»), поиск и CRUD своих.
+- `src/components/SettingsModal.tsx` — ключи Gemini/Supabase, пресеты моделей, 3-позиционная тема, DDL, CRUD банков.
+- `src/components/BankFormModal.tsx` — форма банка (владелец, имя, лимит 1–20, заметка, чекбокс «Есть кредитная карта»).
+- `src/components/CategoryFormModal.tsx` — форма категории (`rawName`, `%`, тег, `maxCashback`, `condition`).
+- `src/components/ConfirmModal.tsx` — единое окно подтверждения (сброс выбора, автоподбор, очистка/перенос месяца, удаление).
+
+## 4. Жёсткие правила (не ломать)
+- **Секреты:** репозиторий публичный — никогда не хардкодить ключи Gemini/Supabase в код, `.env` или документацию; все ключи хранятся только в `localStorage`.
+- **Обратная совместимость Supabase:** таблица `app_state`, строка `id = 'main'`, JSON `payload` (legacy-массив, `{ banks }`, либо `{ banks, customMerchants, pinnedCategoryIds, nextMonthCategoriesByBank, nextMonthPinnedIds, updatedAt }`). Новые поля делать опциональными с санитизацией в `storage.ts`. Текущий месяц — в `banks[i].categories` + `pinnedCategoryIds`, следующий — в `nextMonthCategoriesByBank` + `nextMonthPinnedIds`.
+- **Разделение хранилищ (`localStorage`):**
+  - *Синхронизируются с Supabase:* `family-cashback-banks-v1`, `family-cashback-custom-merchants-v1`, `family-cashback-pinned-ids-v1`, `family-cashback-next-month-categories-v1`, `family-cashback-next-month-pinned-ids-v1`.
+  - *Строго локальные для устройства (НЕ слать в Supabase):* `family-cashback-settings-v1` (ключи/модель), `family-cashback-selection-owners-v1` (фильтр владельцев; `getOverlapInfo()` всё равно проверяет все банки), `family-cashback-collapsed-tags-v1` (свёрнутые группы шпаргалки), `family-cashback-theme-v1` (`light | dark | system`).
+- **GitHub Pages и PWA:** сохранять `base: '/cashback-helper/'` в `vite.config.ts`; в HTML/манифесте/SW использовать только относительные пути `./` (и `import.meta.env.BASE_URL` в JS); не кэшировать внешние API в `public/sw.js`.
+- **Gemini OCR и пересечения:** дефолтная модель `gemini-3.5-flash-lite`; сжатие Canvas (до 1200px, JPEG 0.75, макс. 5 фото); при `hasCreditCard === false` промпт строго пропускает категории только для кредиток; бренды/магазины/сервисы получают тег `«Бренды»`; для тегов `«Бренды»` и `«Другое»` пересечения и автоподбор срабатывают только при точном совпадении `normalizeCategoryName` (без конфликта по тегу).
+- **Экспорт:** PDF и Excel всегда генерируются светлыми и с поддержкой кириллицы (`Roboto` через `vfs_fonts`, `localeCompare(..., 'ru')`, формат `0.##"%"`).
+
+## 5. Инструкция для агента
+- За глубокими деталями контрактов, схем и UX обращайся к `Информации/Инструкция_для_нейросети.md`, а регламент ведения `history/` смотри в `GEMINI.md`.
+- После крупных правок (новые файлы, изменение схемы `payload`, хранилищ или правил) обязательно обновляй `AGENTS.md`, сохраняя его компактным.
