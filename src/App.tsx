@@ -76,7 +76,11 @@ function applyTheme(mode: ThemeMode): 'light' | 'dark' {
     document.documentElement.classList.toggle('dark', isDark);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute('content', isDark ? '#0f172a' : '#f8fafc');
+      meta.setAttribute('content', isDark ? '#0f172a' : '#ffffff');
+    }
+    const schemeMeta = document.querySelector('meta[name="color-scheme"]');
+    if (schemeMeta) {
+      schemeMeta.setAttribute('content', isDark ? 'dark' : 'light');
     }
   }
   return isDark ? 'dark' : 'light';

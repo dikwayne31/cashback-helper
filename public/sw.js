@@ -1,10 +1,10 @@
-const CACHE_NAME = 'family-cashback-v3';
+const CACHE_NAME = 'family-cashback-v4';
 const SCOPE_URL = new URL('./', self.location.href).href;
 const INDEX_URL = new URL('./index.html', self.location.href).href;
 const APP_SHELL_URLS = [
   './',
   './index.html',
-  './manifest.json',
+  './manifest.json?v=3',
   './icons/favicon.png?v=2',
   './icons/icon-192.png?v=2',
   './icons/icon-512.png?v=2',
