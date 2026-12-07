@@ -38,6 +38,7 @@ import {
   saveCloudBanks,
 } from './services/supabaseSync';
 import { Header } from './components/Header';
+import { BottomTabBar } from './components/BottomTabBar';
 import { SelectionTab } from './components/SelectionTab';
 import { CheatsheetTab } from './components/CheatsheetTab';
 import { SettingsModal } from './components/SettingsModal';
@@ -914,7 +915,7 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-12 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="min-h-screen bg-slate-50 pb-24 text-slate-900 dark:bg-slate-950 dark:text-slate-100 md:pb-12">
       <Header
         activeTab={activeTab}
         activePeriod={activePeriod}
@@ -930,7 +931,7 @@ export function App() {
         onOpenClearMonth={() => setClearMonthOpen(true)}
       />
 
-      <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
+      <main className="mx-auto max-w-7xl px-3 pt-3 sm:px-6 md:pt-6">
         {activeTab === 'selection' ? (
           <SelectionTab
             banks={selectionBanks}
@@ -1150,7 +1151,7 @@ export function App() {
 
       {/* Toast-уведомление */}
       {toast && (
-        <div className="pointer-events-none fixed bottom-5 left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2">
+        <div className="pointer-events-none fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 md:bottom-5">
           <div
             className={`rounded-xl px-4 py-2.5 text-sm font-medium shadow-lg ring-1 ${
               toast.tone === 'success'
@@ -1164,6 +1165,12 @@ export function App() {
           </div>
         </div>
       )}
+
+      <BottomTabBar
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        selectedCount={cheatsheetSelectedCount}
+      />
     </div>
   );
 }

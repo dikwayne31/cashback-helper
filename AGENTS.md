@@ -16,9 +16,9 @@
 - `public/sw.js` — Service Worker (`family-cashback-v3`): кэширует статику, пропускает внешние API и `/src/`.
 - `public/icons/*` — PNG-иконки PWA/iOS/favicon на белом фоне (`192`, `512`, `maskable`, `apple-touch-icon`, `favicon`).
 - `src/main.tsx` — точка входа React и регистрация `${import.meta.env.BASE_URL}sw.js`.
-- `src/index.css` — Tailwind v4, `@custom-variant dark`, скроллбары и базовые стили темы.
+- `src/index.css` — Tailwind v4, `@custom-variant dark`, скроллбары, `.no-scrollbar`, анимация `.animate-sheet-up` и базовые стили темы.
 - `src/types.ts` — типы (`Owner`, 19 `NORMALIZED_TAGS`, `LEGACY_TAG_MAP`, `Bank`, `CategoryItem`, `PeriodMode`, `ThemeMode`).
-- `src/App.tsx` — корневое состояние (оба месяца, `pinnedIds`, `customMerchants`), offline-first + Supabase sync, модалки.
+- `src/App.tsx` — корневое состояние (оба месяца, `pinnedIds`, `customMerchants`), offline-first + Supabase sync, отступ под нижнюю панель, модалки и `BottomTabBar`.
 - `src/data/defaultBanks.ts` — `createId()` и стартовый справочник банков Димы и Ани (`createDefaultBanks`).
 - `src/data/mccDatabase.ts` — офлайн-справочник ~150 российских магазинов/MCC, маппинг на теги и предупреждения.
 - `src/services/gemini.ts` — Gemini REST API v1beta, `buildCashbackRecognitionPrompt(hasCreditCard)`, `maxCashback`, ИИ-поиск MCC.
@@ -27,17 +27,20 @@
 - `src/utils/overlap.ts` — `normalizeName()`, `normalizeCategoryName()`, `getOverlapInfo()` (пересечения между банками).
 - `src/utils/cashbackLimit.ts` — парсинг `maxCashback`, расчёт макс. суммы покупок и форматирование бейджей лимита.
 - `src/utils/autoSelect.ts` — детерминированный автоподбор лучших категорий по слотам банков без дублей.
-- `src/utils/mccSearch.ts` — поиск по встроенной и `customMerchants` базам, подбор лучших выбранных карт (`findBestPaymentCards`).
+- `src/utils/mccSearch.ts` — ранжированный поиск по встроенной и `customMerchants` базам, единый подбор лучших карт (`findBestPaymentCards`: `primaryMatches` + `fallbackAllMatches`).
 - `src/utils/imageCompression.ts` — клиентское сжатие скриншотов через Canvas (до `1200px`, JPEG `0.75`, белый фон).
 - `src/utils/formatChatExport.ts` — форматирование текстовой шпаргалки для мессенджеров с учётом периода и заметок.
 - `src/utils/exportHelpers.ts` — расчёт дат/имён файлов (`cashback-YYYY-MM`) для `current`/`next` и `triggerBlobDownload`.
 - `src/utils/exportExcel.ts` — ленивая генерация светлого `.xlsx` (`exceljs`, 2 листа: «Шпаргалка» и «Все категории»).
 - `src/utils/exportPdf.ts` — ленивая генерация светлого A4 PDF (`pdfmake` + `vfs_fonts` `Roboto` для кириллицы).
-- `src/components/Header.tsx` — липкая шапка, вкладки, `SyncStatusBadge`, переключение темы, «Очистить месяц», настройки.
+- `src/components/Header.tsx` — липкая шапка: 1 компактная строка на `< 768px`, вкладки на `>= 768px`, `SyncStatusBadge`, тема, «Очистить месяц», настройки.
+- `src/components/BottomTabBar.tsx` — фиксированная нижняя панель вкладок для мобильных (`< 768px`) с `safe-area-inset-bottom` и `backdrop-blur`.
 - `src/components/SelectionTab.tsx` — вкладка «Выбор кэшбэка»: период `Текущий/Следующий`, перенос месяца, фильтр владельцев, автоподбор.
 - `src/components/BankCard.tsx` — карточка банка: бейдж «Кредитка», загрузка до 5 скринов, категории, лимиты и пересечения.
-- `src/components/CheatsheetTab.tsx` — вкладка «Шпаргалка»: период, поиск, меню «Скачать», блок «Закреплённые», аккордеон по тегам.
-- `src/components/MerchantMccLookup.tsx` — поиск «Чем платить в магазине?», подходящие карты, ИИ-поиск MCC, свои магазины.
+- `src/components/CheatsheetTab.tsx` — компактная «Шпаргалка»: 2 верхние строки (единый поиск + кнопка шторки, `Все/Дима/Аня` + свернуть все), плашка следующего месяца, «Закреплённые», плотные строки со сворачиваемыми заметками и 3 сценария поиска.
+- `src/components/CheatsheetToolsSheet.tsx` — выезжающая снизу шторка (на десктопе модалка): период, сортировка, «Свой магазин», «Все магазины», экспорт Excel/PDF/текст.
+- `src/components/MerchantSearchPanel.tsx` — панель найденного магазина/MCC (горизонтальные чипсы, карточка MCC, склеенные варианты оплаты + «На всё», ИИ-поиск MCC, общие компоненты заметки банка).
+- `src/components/CustomMerchantModal.tsx` — модалка добавления/редактирования своего магазина и MCC (с предзаполнением из поиска).
 - `src/components/AllMerchantsModal.tsx` — модалка со списком всех магазинов (встроенная база + «Мои»), поиск и CRUD своих.
 - `src/components/SettingsModal.tsx` — ключи Gemini/Supabase, пресеты моделей, 3-позиционная тема, DDL, CRUD банков.
 - `src/components/BankFormModal.tsx` — форма банка (владелец, имя, лимит 1–20, заметка, чекбокс «Есть кредитная карта»).

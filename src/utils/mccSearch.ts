@@ -36,6 +36,11 @@ export interface PaymentCardRecommendation {
   matchType: 'brand' | 'tag' | 'all';
 }
 
+export interface BestPaymentCardsResult {
+  primaryMatches: PaymentCardRecommendation[];
+  fallbackAllMatches: PaymentCardRecommendation[];
+}
+
 export function normalizeSearchText(value: string): string {
   return value
     .trim()
@@ -123,7 +128,13 @@ export function searchMerchantsAndMcc(
       },
     });
   }
-  customResults.sort((a, b) => b.score - a.score);
+  customResults.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    if (a.result.name.length !== b.result.name.length) {
+      return a.result.name.length - b.result.name.length;
+    }
+    return a.result.name.localeCompare(b.result.name, 'ru');
+  });
 
   const builtinResults: Array<{ score: number; result: MerchantLookupResult }> = [];
   for (const bm of BUILTIN_MERCHANTS) {
@@ -148,7 +159,13 @@ export function searchMerchantsAndMcc(
       },
     });
   }
-  builtinResults.sort((a, b) => b.score - a.score);
+  builtinResults.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    if (a.result.name.length !== b.result.name.length) {
+      return a.result.name.length - b.result.name.length;
+    }
+    return a.result.name.localeCompare(b.result.name, 'ru');
+  });
 
   const results: MerchantLookupResult[] = [
     ...customResults.map((r) => r.result),
@@ -183,6 +200,17 @@ export function searchMerchantsAndMcc(
   return results;
 }
 
+function isPhraseOrBrandMatch(catNorm: string, token: string): boolean {
+  if (catNorm.length < 3 || token.length < 3) return false;
+  if (
+    ` ${catNorm} `.includes(` ${token} `) ||
+    ` ${token} `.includes(` ${catNorm} `)
+  ) {
+    return true;
+  }
+  return catNorm.replace(/\s+/g, '') === token.replace(/\s+/g, '');
+}
+
 export function findBestPaymentCards(
   params: {
     merchantName?: string;
@@ -190,10 +218,7 @@ export function findBestPaymentCards(
     tag: NormalizedTag;
   },
   banks: Bank[]
-): {
-  recommendations: PaymentCardRecommendation[];
-  isFallbackAll: boolean;
-} {
+): BestPaymentCardsResult {
   const { merchantName = '', aliases = [], tag } = params;
 
   const merchantTokens = [merchantName, ...aliases]
@@ -210,10 +235,8 @@ export function findBestPaymentCards(
       if (!cat.selected) continue;
 
       const catNorm = normalizeSearchText(cat.rawName);
-      const isDirectBrandMatch = merchantTokens.some(
-        (token) =>
-          catNorm.length >= 3 &&
-          (catNorm.includes(token) || token.includes(catNorm))
+      const isDirectBrandMatch = merchantTokens.some((token) =>
+        isPhraseOrBrandMatch(catNorm, token)
       );
 
       if (isDirectBrandMatch) {
@@ -253,6 +276,7 @@ export function findBestPaymentCards(
           matchType: 'tag',
         });
       } else if (cat.tag === 'На всё') {
+        matchedIds.add(cat.id);
         allMatches.push({
           categoryId: cat.id,
           bankId: bank.id,
@@ -269,21 +293,20 @@ export function findBestPaymentCards(
     }
   }
 
-  const byPercentDesc = (
-    a: PaymentCardRecommendation,
-    b: PaymentCardRecommendation
-  ) => b.percent - a.percent;
+  const primaryMatches = [...brandMatches, ...tagMatches].sort((a, b) => {
+    if (b.percent !== a.percent) return b.percent - a.percent;
+    if (a.matchType !== b.matchType) {
+      return a.matchType === 'brand' ? -1 : 1;
+    }
+    return a.rawName.localeCompare(b.rawName, 'ru');
+  });
 
-  brandMatches.sort(byPercentDesc);
-  tagMatches.sort(byPercentDesc);
-  allMatches.sort(byPercentDesc);
+  const fallbackAllMatches = [...allMatches].sort((a, b) => {
+    if (b.percent !== a.percent) return b.percent - a.percent;
+    return a.rawName.localeCompare(b.rawName, 'ru');
+  });
 
-  const directAndTag = [...brandMatches, ...tagMatches].sort(byPercentDesc);
-  if (directAndTag.length > 0) {
-    return { recommendations: directAndTag, isFallbackAll: false };
-  }
-
-  return { recommendations: allMatches, isFallbackAll: true };
+  return { primaryMatches, fallbackAllMatches };
 }
 
 export function getMccCodesUrl(mccs: string[]): string {
