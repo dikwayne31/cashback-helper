@@ -22,26 +22,6 @@ export function BottomTabBar({
       >
         <button
           type="button"
-          onClick={() => onTabChange('selection')}
-          aria-current={activeTab === 'selection' ? 'page' : undefined}
-          className={`flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-semibold transition ${
-            activeTab === 'selection'
-              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-              : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
-          }`}
-        >
-          <Sparkles
-            className={`h-4 w-4 shrink-0 ${
-              activeTab === 'selection'
-                ? 'text-emerald-600 dark:text-emerald-400'
-                : 'text-slate-400 dark:text-slate-500'
-            }`}
-          />
-          <span className="truncate">Выбор кэшбэка</span>
-        </button>
-
-        <button
-          type="button"
           onClick={() => onTabChange('cheatsheet')}
           aria-current={activeTab === 'cheatsheet' ? 'page' : undefined}
           className={`flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-semibold transition ${
@@ -69,6 +49,26 @@ export function BottomTabBar({
             </span>
           </div>
           <span className="truncate">Шпаргалка</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onTabChange('selection')}
+          aria-current={activeTab === 'selection' ? 'page' : undefined}
+          className={`flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-semibold transition ${
+            activeTab === 'selection'
+              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+              : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+          }`}
+        >
+          <Sparkles
+            className={`h-4 w-4 shrink-0 ${
+              activeTab === 'selection'
+                ? 'text-emerald-600 dark:text-emerald-400'
+                : 'text-slate-400 dark:text-slate-500'
+            }`}
+          />
+          <span className="truncate">Выбор кэшбэка</span>
         </button>
       </nav>
     </div>

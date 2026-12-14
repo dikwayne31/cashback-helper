@@ -26,6 +26,15 @@ export function formatPercent(percent: number): string {
   return Number.isInteger(rounded) ? String(rounded) : String(rounded).replace('.', ',');
 }
 
+export function formatBanksCountRu(count: number): string {
+  const mod100 = count % 100;
+  const mod10 = count % 10;
+  if (mod100 >= 11 && mod100 <= 19) return `${count} банков`;
+  if (mod10 === 1) return `${count} банк`;
+  if (mod10 >= 2 && mod10 <= 4) return `${count} банка`;
+  return `${count} банков`;
+}
+
 export function getOverlapInfo(
   banks: Bank[],
   currentBankId: string,

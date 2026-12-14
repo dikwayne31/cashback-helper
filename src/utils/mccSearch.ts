@@ -293,15 +293,37 @@ export function findBestPaymentCards(
     }
   }
 
-  const primaryMatches = [...brandMatches, ...tagMatches].sort((a, b) => {
-    if (b.percent !== a.percent) return b.percent - a.percent;
-    if (a.matchType !== b.matchType) {
-      return a.matchType === 'brand' ? -1 : 1;
-    }
-    return a.rawName.localeCompare(b.rawName, 'ru');
-  });
+  const targetMatches = [...brandMatches, ...tagMatches];
+  const maxTargetPercent =
+    targetMatches.length > 0
+      ? targetMatches.reduce((max, item) => Math.max(max, item.percent), -Infinity)
+      : null;
 
-  const fallbackAllMatches = [...allMatches].sort((a, b) => {
+  const promotedAllMatches: PaymentCardRecommendation[] = [];
+  const remainingAllMatches: PaymentCardRecommendation[] = [];
+
+  for (const item of allMatches) {
+    if (maxTargetPercent !== null && item.percent > maxTargetPercent) {
+      promotedAllMatches.push(item);
+    } else {
+      remainingAllMatches.push(item);
+    }
+  }
+
+  const primaryMatches = [...targetMatches, ...promotedAllMatches].sort(
+    (a, b) => {
+      if (b.percent !== a.percent) return b.percent - a.percent;
+      if (a.matchType !== b.matchType) {
+        if (a.matchType === 'brand') return -1;
+        if (b.matchType === 'brand') return 1;
+        if (a.matchType === 'tag') return -1;
+        if (b.matchType === 'tag') return 1;
+      }
+      return a.rawName.localeCompare(b.rawName, 'ru');
+    }
+  );
+
+  const fallbackAllMatches = [...remainingAllMatches].sort((a, b) => {
     if (b.percent !== a.percent) return b.percent - a.percent;
     return a.rawName.localeCompare(b.rawName, 'ru');
   });

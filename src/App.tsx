@@ -106,7 +106,7 @@ export function App() {
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(() =>
     applyTheme(themeMode)
   );
-  const [activeTab, setActiveTab] = useState<ActiveTab>('selection');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('cheatsheet');
   const [selectionPeriod, setSelectionPeriod] = useState<PeriodMode>('current');
   // По умолчанию при открытии приложения «Шпаргалка» всегда показывает Текущий месяц
   const [cheatsheetPeriod, setCheatsheetPeriod] =

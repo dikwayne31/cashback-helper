@@ -23,7 +23,7 @@ import {
   TAG_EMOJI,
 } from '../types';
 import { formatCheatsheetLimitText } from '../utils/cashbackLimit';
-import { formatPercent } from '../utils/overlap';
+import { formatBanksCountRu, formatPercent } from '../utils/overlap';
 import {
   CheatsheetEntry,
   CheatsheetSortMode,
@@ -71,15 +71,6 @@ const OWNER_FILTERS: OwnerFilter[] = ['Все', 'Дима', 'Аня'];
 
 function normalizeBasicSearch(value: string): string {
   return value.trim().toLowerCase().replace(/ё/g, 'е');
-}
-
-function formatBanksCountRu(count: number): string {
-  const mod100 = count % 100;
-  const mod10 = count % 10;
-  if (mod100 >= 11 && mod100 <= 19) return `${count} банков`;
-  if (mod10 === 1) return `${count} банк`;
-  if (mod10 >= 2 && mod10 <= 4) return `${count} банка`;
-  return `${count} банков`;
 }
 
 export function CheatsheetTab({
@@ -594,7 +585,7 @@ export function CheatsheetTab({
           </div>
         )
       ) : allSelectedEntries.length === 0 ? (
-        <div className="mx-auto max-w-xl rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-2xs dark:border-slate-700 dark:bg-slate-900">
+        <div className="mx-auto max-w-xl rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center shadow-2xs dark:border-slate-700 dark:bg-slate-900 sm:p-8">
           <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400">
             <Sparkles className="h-5 w-5" />
           </div>
@@ -610,9 +601,10 @@ export function CheatsheetTab({
           <button
             type="button"
             onClick={onGoToSelection}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+            className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
           >
-            Перейти к выбору кэшбэка
+            <Sparkles className="h-4 w-4 shrink-0" />
+            <span>Перейти к выбору кэшбэка</span>
           </button>
         </div>
       ) : filteredEntries.length === 0 ? (

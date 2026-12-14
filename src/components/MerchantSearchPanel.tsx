@@ -2,6 +2,7 @@ import { ReactNode, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BookmarkCheck,
+  ChevronDown,
   CreditCard,
   ExternalLink,
   Info,
@@ -24,7 +25,7 @@ import {
   lookupMerchantMccWithGemini,
 } from '../services/gemini';
 import { formatCheatsheetLimitText } from '../utils/cashbackLimit';
-import { formatPercent } from '../utils/overlap';
+import { formatBanksCountRu, formatPercent } from '../utils/overlap';
 import {
   MerchantLookupResult,
   PaymentCardRecommendation,
@@ -136,6 +137,11 @@ function PaymentOptionRow({
               по MCC
             </span>
           )}
+          {showMatchBadge && rec.matchType === 'all' && (
+            <span className="shrink-0 rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 ring-1 ring-indigo-200/80 dark:bg-indigo-500/15 dark:text-indigo-300 dark:ring-indigo-500/30">
+              На всё
+            </span>
+          )}
         </div>
         <span className="shrink-0 text-base font-extrabold text-emerald-600 tabular-nums dark:text-emerald-400">
           {formatPercent(rec.percent)}%
@@ -179,16 +185,38 @@ export function UnifiedPaymentCards({
   tag,
   banks,
   period,
+  resetKey,
 }: {
   merchantName?: string;
   aliases?: string[];
   tag: NormalizedTag;
   banks: Bank[];
   period: PeriodMode;
+  resetKey?: string;
 }) {
+  const [fallbackAllExpanded, setFallbackAllExpanded] = useState(false);
+
+  useEffect(() => {
+    setFallbackAllExpanded(false);
+  }, [resetKey]);
+
   const { primaryMatches, fallbackAllMatches } = useMemo(
     () => findBestPaymentCards({ merchantName, aliases, tag }, banks),
     [merchantName, aliases, tag, banks]
+  );
+
+  const fallbackBankCount = useMemo(
+    () => new Set(fallbackAllMatches.map((item) => item.bankId)).size,
+    [fallbackAllMatches]
+  );
+
+  const fallbackMaxPercent = useMemo(
+    () =>
+      fallbackAllMatches.reduce(
+        (max, item) => Math.max(max, item.percent),
+        0
+      ),
+    [fallbackAllMatches]
   );
 
   const hasAny = primaryMatches.length > 0 || fallbackAllMatches.length > 0;
@@ -221,23 +249,66 @@ export function UnifiedPaymentCards({
             </div>
           )}
 
-          {fallbackAllMatches.length > 0 && (
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-1.5 px-0.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  На всё
-                </span>
-                <span className="h-px flex-1 bg-slate-200/80 dark:bg-slate-700/70" />
+          {fallbackAllMatches.length > 0 &&
+            (fallbackBankCount <= 1 ? (
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-1.5 px-0.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                    На всё
+                  </span>
+                  <span className="h-px flex-1 bg-slate-200/80 dark:bg-slate-700/70" />
+                </div>
+                {fallbackAllMatches.map((rec) => (
+                  <PaymentOptionRow
+                    key={`all-${rec.categoryId}`}
+                    rec={rec}
+                    showMatchBadge={false}
+                  />
+                ))}
               </div>
-              {fallbackAllMatches.map((rec) => (
-                <PaymentOptionRow
-                  key={`all-${rec.categoryId}`}
-                  rec={rec}
-                  showMatchBadge={false}
-                />
-              ))}
-            </div>
-          )}
+            ) : (
+              <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-700/80 dark:bg-slate-900">
+                <button
+                  type="button"
+                  onClick={() => setFallbackAllExpanded((prev) => !prev)}
+                  aria-expanded={fallbackAllExpanded}
+                  className="flex w-full items-center justify-between gap-2 bg-slate-50/80 px-3 py-2 text-left transition hover:bg-slate-100/80 dark:bg-slate-800/60 dark:hover:bg-slate-800"
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 dark:text-slate-400 ${
+                        fallbackAllExpanded ? '' : '-rotate-90'
+                      }`}
+                    />
+                    <span className="shrink-0 text-xs font-bold text-slate-800 dark:text-slate-100">
+                      На всё
+                    </span>
+                    <span className="truncate text-[11px] font-medium text-slate-500 tabular-nums dark:text-slate-400">
+                      · {formatBanksCountRu(fallbackBankCount)} · до{' '}
+                      {formatPercent(fallbackMaxPercent)}%
+                    </span>
+                  </div>
+                </button>
+
+                <div
+                  className={`grid transition-[grid-template-rows] duration-200 ease-out ${
+                    fallbackAllExpanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+                  }`}
+                >
+                  <div className="overflow-hidden">
+                    <div className="space-y-1.5 border-t border-slate-100 bg-slate-50/40 p-2 dark:border-slate-800 dark:bg-slate-950/30">
+                      {fallbackAllMatches.map((rec) => (
+                        <PaymentOptionRow
+                          key={`all-${rec.categoryId}`}
+                          rec={rec}
+                          showMatchBadge={false}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
         </>
       )}
     </div>
@@ -428,6 +499,7 @@ export function AiMccLookupTrigger({
             tag={aiResult.data.tag}
             banks={ownerFilteredBanks}
             period={period}
+            resetKey={`ai::${aiResult.query}::${aiResult.data.mcc}`}
           />
         </div>
       )}
@@ -609,6 +681,7 @@ export function MerchantSearchPanel({
             tag={activeMerchant.tag}
             banks={ownerFilteredBanks}
             period={period}
+            resetKey={`${query}::${activeMerchant.id}`}
           />
         </div>
       </div>
@@ -666,6 +739,7 @@ export function MerchantSearchPanel({
           tag="На всё"
           banks={ownerFilteredBanks}
           period={period}
+          resetKey={`mcc-unknown::${digitsOnly}`}
         />
       </div>
     );

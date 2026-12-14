@@ -219,19 +219,6 @@ export function Header({
         >
           <button
             type="button"
-            onClick={() => onTabChange('selection')}
-            className={`flex items-center justify-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition ${
-              activeTab === 'selection'
-                ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
-            }`}
-          >
-            <Sparkles className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            <span>Выбор кэшбэка</span>
-          </button>
-
-          <button
-            type="button"
             onClick={() => onTabChange('cheatsheet')}
             className={`flex items-center justify-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition ${
               activeTab === 'cheatsheet'
@@ -250,6 +237,19 @@ export function Header({
             >
               {selectedCount}
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onTabChange('selection')}
+            className={`flex items-center justify-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition ${
+              activeTab === 'selection'
+                ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+            }`}
+          >
+            <Sparkles className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <span>Выбор кэшбэка</span>
           </button>
         </nav>
 
