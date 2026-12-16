@@ -14,35 +14,29 @@ export function BottomTabBar({
 }: BottomTabBarProps) {
   return (
     <div
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-white/85 backdrop-blur-md pb-[env(safe-area-inset-bottom)] dark:border-slate-800 dark:bg-slate-900/85 md:hidden"
+      className="ios-glass fixed inset-x-0 bottom-0 z-40 border-t border-black/[0.08] bg-white/82 pb-[env(safe-area-inset-bottom)] dark:border-white/[0.12] dark:bg-[#1C1C1E]/85 md:hidden"
     >
       <nav
         aria-label="Основные разделы"
-        className="mx-auto grid max-w-md grid-cols-2 gap-1.5 px-3 py-1.5"
+        className="mx-auto grid max-w-md grid-cols-2 gap-1 px-4 py-1"
       >
         <button
           type="button"
           onClick={() => onTabChange('cheatsheet')}
           aria-current={activeTab === 'cheatsheet' ? 'page' : undefined}
-          className={`flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-semibold transition ${
+          className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-semibold transition active:scale-95 ${
             activeTab === 'cheatsheet'
-              ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
-              : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+              ? 'text-[#007AFF] dark:text-[#0A84FF]'
+              : 'text-[#8E8E93] hover:text-[#1C1C1E] dark:hover:text-white'
           }`}
         >
-          <div className="flex items-center gap-1.5">
-            <Store
-              className={`h-4 w-4 shrink-0 ${
-                activeTab === 'cheatsheet'
-                  ? 'text-indigo-600 dark:text-indigo-400'
-                  : 'text-slate-400 dark:text-slate-500'
-              }`}
-            />
+          <div className="relative flex items-center justify-center">
+            <Store className="h-5 w-5 shrink-0" />
             <span
-              className={`rounded-full px-1.5 py-0 text-[10px] font-bold leading-4 tabular-nums ${
+              className={`absolute -right-3.5 -top-1 rounded-full px-1.5 py-0 text-[10px] font-bold leading-4 tabular-nums ${
                 activeTab === 'cheatsheet'
-                  ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/25 dark:text-indigo-200'
-                  : 'bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                  ? 'bg-[#007AFF] text-white dark:bg-[#0A84FF]'
+                  : 'bg-[#8E8E93]/25 text-[#6C6C70] dark:bg-white/15 dark:text-[#AEAEB2]'
               }`}
             >
               {selectedCount}
@@ -55,19 +49,13 @@ export function BottomTabBar({
           type="button"
           onClick={() => onTabChange('selection')}
           aria-current={activeTab === 'selection' ? 'page' : undefined}
-          className={`flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-semibold transition ${
+          className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-semibold transition active:scale-95 ${
             activeTab === 'selection'
-              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-              : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+              ? 'text-[#007AFF] dark:text-[#0A84FF]'
+              : 'text-[#8E8E93] hover:text-[#1C1C1E] dark:hover:text-white'
           }`}
         >
-          <Sparkles
-            className={`h-4 w-4 shrink-0 ${
-              activeTab === 'selection'
-                ? 'text-emerald-600 dark:text-emerald-400'
-                : 'text-slate-400 dark:text-slate-500'
-            }`}
-          />
+          <Sparkles className="h-5 w-5 shrink-0" />
           <span className="truncate">Выбор кэшбэка</span>
         </button>
       </nav>

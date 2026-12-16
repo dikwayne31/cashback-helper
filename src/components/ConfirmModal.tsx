@@ -25,16 +25,16 @@ export function ConfirmModal({
 
   const confirmClasses =
     variant === 'danger'
-      ? 'bg-rose-600 hover:bg-rose-700 text-white'
-      : 'bg-amber-600 hover:bg-amber-700 text-white';
+      ? 'bg-[#FF3B30] hover:bg-[#D70015] text-white dark:bg-[#FF453A] dark:hover:bg-[#FF6961]'
+      : 'bg-[#FF9500] hover:bg-[#D97706] text-white dark:bg-[#FF9F0A] dark:text-[#1C1C1E] dark:hover:bg-[#FFB340]';
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs dark:bg-slate-950/75"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[4px] dark:bg-black/65"
       onClick={onCancel}
     >
       <div
-        className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800"
+        className="animate-ios-modal w-full max-w-md rounded-[20px] bg-white p-5 shadow-2xl ring-1 ring-black/[0.06] dark:bg-[#1C1C1E] dark:ring-white/[0.1]"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -42,19 +42,19 @@ export function ConfirmModal({
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             <div
-              className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+              className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] ${
                 variant === 'danger'
-                  ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400'
-                  : 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400'
+                  ? 'bg-[#FF3B30]/12 text-[#FF3B30] dark:bg-[#FF453A]/18 dark:text-[#FF453A]'
+                  : 'bg-[#FF9500]/14 text-[#FF9500] dark:bg-[#FF9F0A]/18 dark:text-[#FF9F0A]'
               }`}
             >
               <AlertTriangle className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              <h3 className="text-base font-bold text-[#1C1C1E] dark:text-[#F5F5F7]">
                 {title}
               </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+              <p className="mt-1.5 text-sm leading-relaxed text-[#6C6C70] dark:text-[#AEAEB2]">
                 {description}
               </p>
             </div>
@@ -62,10 +62,10 @@ export function ConfirmModal({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-black/[0.06] text-[#6C6C70] transition hover:bg-black/[0.12] active:scale-90 dark:bg-white/[0.12] dark:text-[#AEAEB2] dark:hover:bg-white/[0.2]"
             aria-label="Закрыть"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4 stroke-[2.2]" />
           </button>
         </div>
 
@@ -73,14 +73,14 @@ export function ConfirmModal({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            className="rounded-[11px] bg-[#767680]/[0.12] px-4 py-2 text-sm font-medium text-[#1C1C1E] transition hover:bg-[#767680]/[0.18] active:scale-[0.98] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:hover:bg-[#3A3A3C]"
           >
             {cancelLabel}
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className={`rounded-xl px-4 py-2 text-sm font-medium transition ${confirmClasses}`}
+            className={`rounded-[11px] px-4 py-2 text-sm font-semibold transition active:scale-[0.98] ${confirmClasses}`}
           >
             {confirmLabel}
           </button>

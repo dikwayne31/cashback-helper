@@ -107,31 +107,31 @@ export function CategoryFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs dark:bg-slate-950/75"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[4px] dark:bg-black/65"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800"
+        className="animate-ios-modal w-full max-w-md rounded-[20px] bg-white p-5 shadow-2xl ring-1 ring-black/[0.06] dark:bg-[#1C1C1E] dark:ring-white/[0.1]"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
       >
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+        <div className="flex items-center justify-between border-b border-black/[0.07] pb-3 dark:border-white/[0.09]">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-bold text-[#1C1C1E] dark:text-[#F5F5F7]">
               {editingCategory ? 'Редактировать категорию' : 'Новая категория'}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-[#8E8E93]">
               {bankTitle}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="flex h-7 w-7 items-center justify-center rounded-full bg-black/[0.06] text-[#6C6C70] transition hover:bg-black/[0.12] active:scale-90 dark:bg-white/[0.12] dark:text-[#AEAEB2] dark:hover:bg-white/[0.2]"
             aria-label="Закрыть"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4 stroke-[2.2]" />
           </button>
         </div>
 
@@ -139,7 +139,7 @@ export function CategoryFormModal({
           <div>
             <label
               htmlFor="cat-name"
-              className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
+              className="mb-1.5 block text-sm font-medium text-[#1C1C1E] dark:text-[#F5F5F7]"
             >
               Название категории
             </label>
@@ -149,7 +149,7 @@ export function CategoryFormModal({
               value={rawName}
               onChange={(e) => setRawName(e.target.value)}
               placeholder="Например: Аптеки или Супермаркеты"
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-hidden transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+              className="w-full rounded-[11px] border border-transparent bg-[#767680]/[0.09] px-3 py-2 text-sm text-[#1C1C1E] outline-hidden transition focus:border-[#007AFF]/40 focus:bg-white focus:ring-2 focus:ring-[#007AFF]/25 dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:placeholder:text-[#8E8E93] dark:focus:bg-[#2C2C2E] dark:focus:ring-[#0A84FF]/35"
               autoFocus
             />
           </div>
@@ -158,7 +158,7 @@ export function CategoryFormModal({
             <div>
               <label
                 htmlFor="cat-percent"
-                className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
+                className="mb-1.5 block text-sm font-medium text-[#1C1C1E] dark:text-[#F5F5F7]"
               >
                 Процент (%)
               </label>
@@ -169,14 +169,14 @@ export function CategoryFormModal({
                 value={percent}
                 onChange={(e) => setPercent(e.target.value)}
                 placeholder="5"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 tabular-nums outline-hidden transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full rounded-[11px] border border-transparent bg-[#767680]/[0.09] px-3 py-2 text-sm text-[#1C1C1E] tabular-nums outline-hidden transition focus:border-[#007AFF]/40 focus:bg-white focus:ring-2 focus:ring-[#007AFF]/25 dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:focus:bg-[#2C2C2E] dark:focus:ring-[#0A84FF]/35"
               />
             </div>
 
             <div className="sm:col-span-2">
               <label
                 htmlFor="cat-tag"
-                className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
+                className="mb-1.5 block text-sm font-medium text-[#1C1C1E] dark:text-[#F5F5F7]"
               >
                 Нормализованный тег
               </label>
@@ -184,7 +184,7 @@ export function CategoryFormModal({
                 id="cat-tag"
                 value={tag}
                 onChange={(e) => setTag(e.target.value as NormalizedTag)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-hidden transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full rounded-[11px] border border-transparent bg-[#767680]/[0.09] px-3 py-2 text-sm text-[#1C1C1E] outline-hidden transition focus:border-[#007AFF]/40 focus:bg-white focus:ring-2 focus:ring-[#007AFF]/25 dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:focus:bg-[#2C2C2E] dark:focus:ring-[#0A84FF]/35"
               >
                 {NORMALIZED_TAGS.map((t) => (
                   <option key={t} value={t}>
@@ -198,7 +198,7 @@ export function CategoryFormModal({
           <div>
             <label
               htmlFor="cat-max-cashback"
-              className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
+              className="mb-1.5 block text-sm font-medium text-[#1C1C1E] dark:text-[#F5F5F7]"
             >
               Лимит кэшбэка по категории, ₽
             </label>
@@ -209,12 +209,12 @@ export function CategoryFormModal({
               value={maxCashback}
               onChange={(e) => setMaxCashback(e.target.value)}
               placeholder="Например: 1000"
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 tabular-nums outline-hidden transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+              className="w-full rounded-[11px] border border-transparent bg-[#767680]/[0.09] px-3 py-2 text-sm text-[#1C1C1E] tabular-nums outline-hidden transition focus:border-[#007AFF]/40 focus:bg-white focus:ring-2 focus:ring-[#007AFF]/25 dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:placeholder:text-[#8E8E93] dark:focus:bg-[#2C2C2E] dark:focus:ring-[#0A84FF]/35"
             />
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-xs text-[#8E8E93]">
               Если есть ограничение именно на эту категорию, например 1000
               {previewMaxSpend !== null && previewMaxSpend > 0 && (
-                <span className="font-medium text-teal-700 dark:text-teal-300">
+                <span className="font-medium text-[#0B6E82] dark:text-[#64D2FF]">
                   {' '}
                   · покупки до {formatRubles(previewMaxSpend)}
                 </span>
@@ -225,7 +225,7 @@ export function CategoryFormModal({
           <div>
             <label
               htmlFor="cat-condition"
-              className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
+              className="mb-1.5 block text-sm font-medium text-[#1C1C1E] dark:text-[#F5F5F7]"
             >
               Комментарий / условие (необязательно)
             </label>
@@ -236,12 +236,12 @@ export function CategoryFormModal({
               value={condition}
               onChange={(e) => setCondition(e.target.value)}
               placeholder="Например: от 1 000 ₽, до 3 000 ₽, только по QR / СБП"
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-hidden transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+              className="w-full rounded-[11px] border border-transparent bg-[#767680]/[0.09] px-3 py-2 text-sm text-[#1C1C1E] outline-hidden transition focus:border-[#007AFF]/40 focus:bg-white focus:ring-2 focus:ring-[#007AFF]/25 dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:placeholder:text-[#8E8E93] dark:focus:bg-[#2C2C2E] dark:focus:ring-[#0A84FF]/35"
             />
           </div>
 
           {error && (
-            <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600 dark:bg-rose-500/15 dark:text-rose-300">
+            <p className="rounded-[10px] bg-[#FF3B30]/10 px-3 py-2 text-xs font-medium text-[#C8231A] dark:bg-[#FF453A]/16 dark:text-[#FF6961]">
               {error}
             </p>
           )}
@@ -250,13 +250,13 @@ export function CategoryFormModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="rounded-[11px] bg-[#767680]/[0.12] px-4 py-2 text-sm font-medium text-[#1C1C1E] transition hover:bg-[#767680]/[0.18] active:scale-[0.98] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:hover:bg-[#3A3A3C]"
             >
               Отмена
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+              className="rounded-[11px] bg-[#007AFF] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0066D6] active:scale-[0.98] dark:bg-[#0A84FF] dark:hover:bg-[#409CFF]"
             >
               {editingCategory ? 'Сохранить' : 'Добавить'}
             </button>

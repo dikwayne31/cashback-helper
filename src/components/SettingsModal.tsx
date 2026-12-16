@@ -93,46 +93,46 @@ export function SettingsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs dark:bg-slate-950/75"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[4px] dark:bg-black/65"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800"
+        className="animate-ios-modal flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[20px] bg-white shadow-2xl ring-1 ring-black/[0.06] dark:bg-[#1C1C1E] dark:ring-white/[0.1]"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
       >
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+        <div className="flex items-center justify-between border-b border-black/[0.07] px-5 py-4 dark:border-white/[0.09]">
+          <h2 className="text-lg font-bold text-[#1C1C1E] dark:text-[#F5F5F7]">
             Настройки
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="flex h-7 w-7 items-center justify-center rounded-full bg-black/[0.06] text-[#6C6C70] transition hover:bg-black/[0.12] active:scale-90 dark:bg-white/[0.12] dark:text-[#AEAEB2] dark:hover:bg-white/[0.2]"
             aria-label="Закрыть"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4 stroke-[2.2]" />
           </button>
         </div>
 
-        <div className="flex-1 space-y-6 overflow-y-auto p-5">
+        <div className="flex-1 space-y-5 overflow-y-auto p-5">
           {/* Секция темы оформления (хранится только локально на устройстве) */}
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+          <div className="rounded-[14px] bg-[#F2F2F7]/90 p-4 dark:bg-[#2C2C2E]/65">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Sun className="h-4 w-4 text-amber-500 dark:text-amber-400" />
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <Sun className="h-4 w-4 text-[#FF9500] dark:text-[#FFD60A]" />
+                <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                   Тема оформления
                 </h3>
               </div>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="text-[11px] text-[#8E8E93]">
                 Сохраняется только на этом устройстве
               </span>
             </div>
 
             <div
-              className="grid grid-cols-3 rounded-xl bg-slate-200/70 p-1 dark:bg-slate-800"
+              className="grid grid-cols-3 rounded-[10px] bg-[#767680]/[0.12] p-[3px] dark:bg-[#1C1C1E]"
               role="radiogroup"
               aria-label="Тема оформления"
             >
@@ -146,10 +146,10 @@ export function SettingsModal({
                     role="radio"
                     aria-checked={active}
                     onClick={() => onChangeThemeMode(opt.mode)}
-                    className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold whitespace-nowrap transition sm:text-sm ${
+                    className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-[8px] px-2 text-xs font-semibold whitespace-nowrap transition sm:text-sm ${
                       active
-                        ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
-                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                        ? 'bg-white text-[#1C1C1E] shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:bg-[#636366]/85 dark:text-white'
+                        : 'text-[#6C6C70] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:text-white'
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -162,10 +162,10 @@ export function SettingsModal({
 
           <form id="settings-form" onSubmit={handleSubmit} className="space-y-4">
             {/* Секция Gemini API */}
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+            <div className="rounded-[14px] bg-[#F2F2F7]/90 p-4 dark:bg-[#2C2C2E]/65">
               <div className="mb-3 flex items-center gap-2">
-                <KeyRound className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <KeyRound className="h-4 w-4 text-[#007AFF] dark:text-[#0A84FF]" />
+                <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                   Gemini API для распознавания скриншотов
                 </h3>
               </div>
@@ -174,7 +174,7 @@ export function SettingsModal({
                 <div>
                   <label
                     htmlFor="gemini-api-key"
-                    className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300"
+                    className="mb-1.5 block text-xs font-medium text-[#6C6C70] dark:text-[#AEAEB2]"
                   >
                     Gemini API Key (хранится только локально в браузере)
                   </label>
@@ -186,12 +186,12 @@ export function SettingsModal({
                       onChange={(e) => setApiKey(e.target.value)}
                       placeholder="AIzaSy..."
                       autoComplete="off"
-                      className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-3 pr-10 text-sm text-slate-900 outline-hidden transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
+                      className="w-full rounded-[11px] border border-black/[0.06] bg-white py-2 pl-3 pr-10 text-sm text-[#1C1C1E] outline-hidden transition focus:border-[#007AFF]/50 focus:ring-2 focus:ring-[#007AFF]/25 dark:border-white/[0.08] dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:placeholder:text-[#8E8E93] dark:focus:border-[#0A84FF]/60 dark:focus:ring-[#0A84FF]/30"
                     />
                     <button
                       type="button"
                       onClick={() => setShowKey((prev) => !prev)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-[#8E8E93] hover:text-[#1C1C1E] dark:hover:text-white"
                       aria-label={showKey ? 'Скрыть ключ' : 'Показать ключ'}
                     >
                       {showKey ? (
@@ -206,7 +206,7 @@ export function SettingsModal({
                 <div>
                   <label
                     htmlFor="gemini-model"
-                    className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300"
+                    className="mb-1.5 block text-xs font-medium text-[#6C6C70] dark:text-[#AEAEB2]"
                   >
                     Модель Gemini
                   </label>
@@ -218,10 +218,10 @@ export function SettingsModal({
                           key={preset}
                           type="button"
                           onClick={() => setModel(preset)}
-                          className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                          className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
                             active
-                              ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400/60 dark:bg-indigo-500/20 dark:text-indigo-300'
-                              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                              ? 'bg-[#007AFF]/14 text-[#007AFF] ring-1 ring-[#007AFF]/40 dark:bg-[#0A84FF]/22 dark:text-[#64D2FF] dark:ring-[#0A84FF]/45'
+                              : 'bg-white text-[#6C6C70] ring-1 ring-black/[0.06] hover:bg-black/[0.03] dark:bg-[#1C1C1E] dark:text-[#AEAEB2] dark:ring-white/[0.08] dark:hover:bg-[#3A3A3C]'
                           }`}
                         >
                           {preset}
@@ -235,17 +235,17 @@ export function SettingsModal({
                     value={model}
                     onChange={(e) => setModel(e.target.value)}
                     placeholder={DEFAULT_GEMINI_MODEL}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-hidden transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
+                    className="w-full rounded-[11px] border border-black/[0.06] bg-white px-3 py-2 text-sm text-[#1C1C1E] outline-hidden transition focus:border-[#007AFF]/50 focus:ring-2 focus:ring-[#007AFF]/25 dark:border-white/[0.08] dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:placeholder:text-[#8E8E93] dark:focus:border-[#0A84FF]/60 dark:focus:ring-[#0A84FF]/30"
                   />
                 </div>
               </div>
             </div>
 
             {/* Секция Supabase */}
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+            <div className="rounded-[14px] bg-[#F2F2F7]/90 p-4 dark:bg-[#2C2C2E]/65">
               <div className="mb-3 flex items-center gap-2">
-                <Cloud className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <Cloud className="h-4 w-4 text-[#248A3D] dark:text-[#30D158]" />
+                <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                   Облачная синхронизация (Supabase)
                 </h3>
               </div>
@@ -254,7 +254,7 @@ export function SettingsModal({
                 <div>
                   <label
                     htmlFor="supabase-url"
-                    className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300"
+                    className="mb-1.5 block text-xs font-medium text-[#6C6C70] dark:text-[#AEAEB2]"
                   >
                     Supabase URL
                   </label>
@@ -265,14 +265,14 @@ export function SettingsModal({
                     onChange={(e) => setSupabaseUrl(e.target.value)}
                     placeholder="https://your-project.supabase.co"
                     autoComplete="off"
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-hidden transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
+                    className="w-full rounded-[11px] border border-black/[0.06] bg-white px-3 py-2 text-sm text-[#1C1C1E] outline-hidden transition focus:border-[#007AFF]/50 focus:ring-2 focus:ring-[#007AFF]/25 dark:border-white/[0.08] dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:placeholder:text-[#8E8E93] dark:focus:border-[#0A84FF]/60 dark:focus:ring-[#0A84FF]/30"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="supabase-anon-key"
-                    className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300"
+                    className="mb-1.5 block text-xs font-medium text-[#6C6C70] dark:text-[#AEAEB2]"
                   >
                     Supabase Anon Key
                   </label>
@@ -284,12 +284,12 @@ export function SettingsModal({
                       onChange={(e) => setSupabaseAnonKey(e.target.value)}
                       placeholder="eyJhbGciOi..."
                       autoComplete="off"
-                      className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-3 pr-10 text-sm text-slate-900 outline-hidden transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
+                      className="w-full rounded-[11px] border border-black/[0.06] bg-white py-2 pl-3 pr-10 text-sm text-[#1C1C1E] outline-hidden transition focus:border-[#007AFF]/50 focus:ring-2 focus:ring-[#007AFF]/25 dark:border-white/[0.08] dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:placeholder:text-[#8E8E93] dark:focus:border-[#0A84FF]/60 dark:focus:ring-[#0A84FF]/30"
                     />
                     <button
                       type="button"
                       onClick={() => setShowSupabaseKey((prev) => !prev)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-[#8E8E93] hover:text-[#1C1C1E] dark:hover:text-white"
                       aria-label={
                         showSupabaseKey ? 'Скрыть ключ' : 'Показать ключ'
                       }
@@ -303,17 +303,17 @@ export function SettingsModal({
                   </div>
                 </div>
 
-                <details className="rounded-xl border border-slate-200/80 bg-white/80 px-3 py-2 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-400">
-                  <summary className="cursor-pointer font-medium text-slate-700 dark:text-slate-200">
+                <details className="rounded-[11px] bg-white/85 px-3 py-2 text-xs text-[#6C6C70] ring-1 ring-black/[0.05] dark:bg-[#1C1C1E]/85 dark:text-[#AEAEB2] dark:ring-white/[0.07]">
+                  <summary className="cursor-pointer font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
                     Как подготовить таблицу в Supabase
                   </summary>
-                  <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-900 p-2.5 text-[11px] leading-relaxed text-slate-100 dark:bg-slate-950">
+                  <pre className="mt-2 overflow-x-auto rounded-lg bg-[#1C1C1E] p-2.5 text-[11px] leading-relaxed text-[#F5F5F7] dark:bg-black">
 {`create table if not exists app_state (
   id text primary key,
   payload jsonb not null
 );`}
                   </pre>
-                  <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="mt-1.5 text-[11px] text-[#8E8E93]">
                     Для личного/семейного доступа разрешите чтение и запись по anon-ключу (или отключите RLS на таблице <code>app_state</code>).
                   </p>
                 </details>
@@ -324,14 +324,14 @@ export function SettingsModal({
           {/* Секция справочника банков */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <h3 className="text-sm font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
                 Справочник банков ({banks.length})
               </h3>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={onResetDefaultBanks}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                  className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#767680]/[0.1] px-3 py-1.5 text-xs font-medium text-[#1C1C1E] transition hover:bg-[#767680]/[0.16] active:scale-95 dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:hover:bg-[#3A3A3C]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span>По умолчанию</span>
@@ -339,7 +339,7 @@ export function SettingsModal({
                 <button
                   type="button"
                   onClick={onAddBank}
-                  className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+                  className="inline-flex items-center gap-1 rounded-[10px] bg-[#007AFF] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#0066D6] active:scale-95 dark:bg-[#0A84FF] dark:hover:bg-[#409CFF]"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Добавить банк</span>
@@ -355,20 +355,22 @@ export function SettingsModal({
                     <div className="flex items-center gap-2">
                       <span
                         className={`inline-block h-2 w-2 rounded-full ${
-                          owner === 'Дима' ? 'bg-indigo-500' : 'bg-rose-500'
+                          owner === 'Дима'
+                            ? 'bg-[#007AFF] dark:bg-[#0A84FF]'
+                            : 'bg-[#FF2D55] dark:bg-[#FF375F]'
                         }`}
                       />
-                      <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                      <span className="text-xs font-semibold uppercase tracking-wide text-[#8E8E93]">
                         {owner} ({ownerBanks.length})
                       </span>
                     </div>
 
                     {ownerBanks.length === 0 ? (
-                      <p className="rounded-xl border border-dashed border-slate-200 px-3 py-2 text-xs text-slate-400 dark:border-slate-700 dark:text-slate-500">
+                      <p className="rounded-[12px] border border-dashed border-black/12 px-3 py-2 text-xs text-[#8E8E93] dark:border-white/12">
                         Нет банков
                       </p>
                     ) : (
-                      <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900/70">
+                      <div className="divide-y divide-black/[0.07] rounded-[13px] bg-[#F2F2F7]/70 ring-1 ring-black/[0.04] dark:divide-white/[0.08] dark:bg-[#2C2C2E]/60 dark:ring-white/[0.07]">
                         {ownerBanks.map((bank) => (
                           <div
                             key={bank.id}
@@ -376,20 +378,20 @@ export function SettingsModal({
                           >
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                                <span className="truncate text-sm font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
                                   {bank.name}
                                 </span>
-                                <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300">
+                                <span className="shrink-0 rounded-md bg-black/[0.05] px-1.5 py-0.5 text-xs text-[#6C6C70] tabular-nums dark:bg-white/[0.09] dark:text-[#AEAEB2]">
                                   лимит {bank.limit}
                                 </span>
                                 {bank.hasCreditCard && (
-                                  <span className="shrink-0 rounded-md bg-violet-50 px-1.5 py-0.5 text-xs font-medium text-violet-700 ring-1 ring-violet-200/80 dark:bg-violet-500/15 dark:text-violet-300 dark:ring-violet-500/30">
+                                  <span className="shrink-0 rounded-md bg-[#AF52DE]/12 px-1.5 py-0.5 text-xs font-medium text-[#7D2CA3] dark:bg-[#BF5AF2]/18 dark:text-[#DA8FFF]">
                                     Кредитка
                                   </span>
                                 )}
                               </div>
                               {bank.note && (
-                                <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                                <p className="mt-0.5 truncate text-xs text-[#8E8E93]">
                                   {bank.note}
                                 </p>
                               )}
@@ -399,7 +401,7 @@ export function SettingsModal({
                               <button
                                 type="button"
                                 onClick={() => onEditBank(bank)}
-                                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                                className="rounded-lg p-1.5 text-[#8E8E93] transition hover:bg-black/[0.05] hover:text-[#1C1C1E] dark:hover:bg-white/[0.08] dark:hover:text-white"
                                 title="Редактировать банк"
                               >
                                 <Pencil className="h-4 w-4" />
@@ -407,7 +409,7 @@ export function SettingsModal({
                               <button
                                 type="button"
                                 onClick={() => onDeleteBank(bank)}
-                                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/15 dark:hover:text-rose-400"
+                                className="rounded-lg p-1.5 text-[#8E8E93] transition hover:bg-[#FF3B30]/10 hover:text-[#FF3B30] dark:hover:bg-[#FF453A]/15 dark:hover:text-[#FF453A]"
                                 title="Удалить банк"
                               >
                                 <Trash2 className="h-4 w-4" />
@@ -424,18 +426,18 @@ export function SettingsModal({
           </div>
         </div>
 
-        <div className="flex justify-end gap-2.5 border-t border-slate-100 bg-slate-50/70 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex justify-end gap-2.5 border-t border-black/[0.07] bg-[#F9F9FB] px-5 py-3.5 dark:border-white/[0.09] dark:bg-[#1C1C1E]">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            className="rounded-[11px] bg-[#767680]/[0.12] px-4 py-2 text-sm font-medium text-[#1C1C1E] transition hover:bg-[#767680]/[0.18] active:scale-[0.98] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:hover:bg-[#3A3A3C]"
           >
             Закрыть
           </button>
           <button
             type="submit"
             form="settings-form"
-            className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+            className="rounded-[11px] bg-[#007AFF] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0066D6] active:scale-[0.98] dark:bg-[#0A84FF] dark:hover:bg-[#409CFF]"
           >
             Сохранить настройки
           </button>

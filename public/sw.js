@@ -1,15 +1,15 @@
-const CACHE_NAME = 'family-cashback-v4';
+const CACHE_NAME = 'family-cashback-v5';
 const SCOPE_URL = new URL('./', self.location.href).href;
 const INDEX_URL = new URL('./index.html', self.location.href).href;
 const APP_SHELL_URLS = [
   './',
   './index.html',
-  './manifest.json?v=3',
-  './icons/favicon.png?v=2',
-  './icons/icon-192.png?v=2',
-  './icons/icon-512.png?v=2',
-  './icons/icon-maskable-512.png?v=2',
-  './icons/apple-touch-icon.png?v=2',
+  './manifest.json?v=4',
+  './icons/favicon.png?v=3',
+  './icons/icon-192.png?v=3',
+  './icons/icon-512.png?v=3',
+  './icons/icon-maskable-512.png?v=3',
+  './icons/apple-touch-icon.png?v=3',
 ].map((relPath) => new URL(relPath, self.location.href).href);
 
 self.addEventListener('install', (event) => {

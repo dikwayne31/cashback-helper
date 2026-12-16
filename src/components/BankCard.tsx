@@ -210,27 +210,27 @@ export function BankCard({
   };
 
   const counterBadgeClasses = isOverLimit
-    ? 'bg-amber-100 text-amber-800 ring-1 ring-amber-300 dark:bg-amber-500/20 dark:text-amber-300 dark:ring-amber-500/40'
+    ? 'bg-[#FF9500]/15 text-[#9C5700] dark:bg-[#FF9F0A]/20 dark:text-[#FFD60A]'
     : isAtLimit
-      ? 'bg-emerald-100 text-emerald-800 ring-1 ring-emerald-300 dark:bg-emerald-500/20 dark:text-emerald-300 dark:ring-emerald-500/40'
-      : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+      ? 'bg-[#34C759]/15 text-[#248A3D] dark:bg-[#30D158]/20 dark:text-[#30D158]'
+      : 'bg-black/[0.06] text-[#6C6C70] dark:bg-white/[0.1] dark:text-[#AEAEB2]';
 
   return (
     <article
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`flex flex-col rounded-2xl border bg-white p-4 shadow-xs transition dark:bg-slate-900 ${
+      className={`flex flex-col rounded-[16px] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition dark:bg-[#1C1C1E] ${
         isDragOver
-          ? 'border-indigo-400 ring-2 ring-indigo-500/20 dark:border-indigo-500'
-          : 'border-slate-200/90 dark:border-slate-800'
+          ? 'ring-2 ring-[#007AFF] dark:ring-[#0A84FF]'
+          : 'ring-1 ring-black/[0.04] dark:ring-white/[0.07]'
       }`}
     >
       {/* Шапка карточки */}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="truncate text-base font-bold text-slate-900 dark:text-slate-100">
+            <h3 className="truncate text-base font-bold text-[#1C1C1E] dark:text-[#F5F5F7]">
               {bank.name}
             </h3>
             <span
@@ -241,7 +241,7 @@ export function BankCard({
             </span>
             {bank.hasCreditCard && (
               <span
-                className="inline-flex items-center gap-1 rounded-lg bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700 ring-1 ring-violet-200/80 dark:bg-violet-500/15 dark:text-violet-300 dark:ring-violet-500/30"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#AF52DE]/12 px-2 py-0.5 text-xs font-medium text-[#7D2CA3] dark:bg-[#BF5AF2]/18 dark:text-[#DA8FFF]"
                 title="Учитываются категории только для кредитной карты"
               >
                 <CreditCard className="h-3 w-3 shrink-0" />
@@ -255,7 +255,7 @@ export function BankCard({
           <button
             type="button"
             onClick={() => onEditBankClick(bank)}
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="rounded-lg p-1.5 text-[#8E8E93] transition hover:bg-black/[0.05] hover:text-[#1C1C1E] dark:hover:bg-white/[0.08] dark:hover:text-white"
             title="Редактировать банк"
             aria-label={`Редактировать ${bank.name}`}
           >
@@ -264,7 +264,7 @@ export function BankCard({
           <button
             type="button"
             onClick={() => onDeleteBankClick(bank)}
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/15 dark:hover:text-rose-400"
+            className="rounded-lg p-1.5 text-[#8E8E93] transition hover:bg-[#FF3B30]/10 hover:text-[#FF3B30] dark:hover:bg-[#FF453A]/15 dark:hover:text-[#FF453A]"
             title="Удалить банк"
             aria-label={`Удалить ${bank.name}`}
           >
@@ -275,16 +275,16 @@ export function BankCard({
 
       {/* Мягкое предупреждение о превышении лимита */}
       {isOverLimit && (
-        <div className="mt-2.5 flex items-center gap-1.5 rounded-xl bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30">
-          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+        <div className="mt-2.5 flex items-center gap-1.5 rounded-[11px] bg-[#FF9500]/12 px-2.5 py-1.5 text-xs font-medium text-[#9C5700] dark:bg-[#FF9F0A]/16 dark:text-[#FFD60A]">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#FF9500] dark:text-[#FF9F0A]" />
           <span>Превышен лимит банка (бонусные категории?)</span>
         </div>
       )}
 
       {/* Постоянная заметка банка */}
       {bank.note && (
-        <div className="mt-2.5 flex items-start gap-2 rounded-xl bg-sky-50/80 px-2.5 py-2 text-xs leading-relaxed text-sky-900 ring-1 ring-sky-200/70 dark:bg-sky-500/15 dark:text-sky-200 dark:ring-sky-500/30">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
+        <div className="mt-2.5 flex items-start gap-2 rounded-[11px] bg-[#30B0C7]/12 px-2.5 py-2 text-xs leading-relaxed text-[#0B6E82] dark:bg-[#40C8E0]/14 dark:text-[#8CE6F7]">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0B6E82] dark:text-[#64D2FF]" />
           <span>{bank.note}</span>
         </div>
       )}
@@ -294,10 +294,10 @@ export function BankCard({
         <button
           type="button"
           onClick={() => setUploadOpen((prev) => !prev)}
-          className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
+          className={`inline-flex items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 text-xs font-semibold transition active:scale-[0.98] ${
             uploadOpen
-              ? 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/20 dark:text-indigo-200'
-              : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+              ? 'bg-[#007AFF]/14 text-[#007AFF] dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]'
+              : 'bg-[#767680]/[0.1] text-[#1C1C1E] hover:bg-[#767680]/[0.16] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:hover:bg-[#3A3A3C]'
           }`}
         >
           <ImagePlus className="h-3.5 w-3.5" />
@@ -307,7 +307,7 @@ export function BankCard({
         <button
           type="button"
           onClick={() => onAddCategoryClick(bank)}
-          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          className="inline-flex items-center gap-1 rounded-[10px] bg-[#767680]/[0.1] px-2.5 py-1.5 text-xs font-semibold text-[#007AFF] transition hover:bg-[#767680]/[0.16] active:scale-[0.98] dark:bg-[#2C2C2E] dark:text-[#0A84FF] dark:hover:bg-[#3A3A3C]"
         >
           <Plus className="h-3.5 w-3.5" />
           <span>Категория</span>
@@ -316,7 +316,7 @@ export function BankCard({
 
       {/* Зона загрузки скриншотов */}
       {uploadOpen && (
-        <div className="mt-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/80 p-3 dark:border-slate-700 dark:bg-slate-800/50">
+        <div className="mt-3 rounded-[12px] border border-dashed border-black/15 bg-[#F2F2F7]/80 p-3 dark:border-white/15 dark:bg-[#2C2C2E]/50">
           <input
             ref={fileInputRef}
             type="file"
@@ -333,16 +333,16 @@ export function BankCard({
 
           <div
             onClick={() => fileInputRef.current?.click()}
-            className="flex cursor-pointer flex-col items-center justify-center rounded-lg px-2 py-2.5 text-center transition hover:bg-white/80 dark:hover:bg-slate-800/80"
+            className="flex cursor-pointer flex-col items-center justify-center rounded-[10px] px-2 py-2.5 text-center transition hover:bg-white/75 dark:hover:bg-white/[0.05]"
           >
-            <Upload className="mb-1 h-5 w-5 text-slate-400 dark:text-slate-500" />
-            <p className="text-xs font-medium text-slate-700 dark:text-slate-200">
+            <Upload className="mb-1 h-5 w-5 text-[#007AFF] dark:text-[#0A84FF]" />
+            <p className="text-xs font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
               Перетащите 1–5 скриншотов или нажмите для выбора
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
+            <p className="mt-0.5 text-[11px] text-[#8E8E93]">
               Отправятся одним запросом в Gemini, дубли удалятся автоматически
             </p>
-            <p className="mt-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-[11px] font-medium text-[#6C6C70] dark:text-[#AEAEB2]">
               {bank.hasCreditCard
                 ? 'Категории для кредиток распознаются с пометкой (кредитка)'
                 : 'Категории только для кредиток будут проигнорированы'}
@@ -355,7 +355,7 @@ export function BankCard({
                 {screenshots.map((shot) => (
                   <div
                     key={shot.id}
-                    className="group relative h-14 w-14 overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
+                    className="group relative h-14 w-14 overflow-hidden rounded-[10px] bg-white ring-1 ring-black/10 dark:bg-[#1C1C1E] dark:ring-white/15"
                   >
                     <img
                       src={shot.previewUrl}
@@ -368,7 +368,7 @@ export function BankCard({
                         e.stopPropagation();
                         removeScreenshot(shot.id);
                       }}
-                      className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-slate-900/75 text-white transition hover:bg-rose-600"
+                      className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/70 text-white transition hover:bg-[#FF3B30]"
                       title="Убрать скриншот"
                     >
                       <X className="h-2.5 w-2.5" />
@@ -382,7 +382,7 @@ export function BankCard({
                   type="button"
                   disabled={isRecognizing}
                   onClick={handleRecognize}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-indigo-500"
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[11px] bg-[#007AFF] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#0066D6] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#0A84FF] dark:hover:bg-[#409CFF]"
                 >
                   {isRecognizing ? (
                     <>
@@ -401,7 +401,7 @@ export function BankCard({
                   type="button"
                   disabled={isRecognizing}
                   onClick={clearScreenshots}
-                  className="rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                  className="rounded-[11px] bg-white px-2.5 py-2 text-xs font-medium text-[#6C6C70] ring-1 ring-black/[0.06] transition hover:bg-black/[0.03] disabled:opacity-50 dark:bg-[#2C2C2E] dark:text-[#AEAEB2] dark:ring-white/[0.08] dark:hover:bg-[#3A3A3C]"
                 >
                   Очистить
                 </button>
@@ -410,7 +410,7 @@ export function BankCard({
           )}
 
           {error && (
-            <div className="mt-2.5 flex items-start gap-2 rounded-lg bg-rose-50 p-2 text-xs text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
+            <div className="mt-2.5 flex items-start gap-2 rounded-[10px] bg-[#FF3B30]/10 p-2 text-xs text-[#C8231A] dark:bg-[#FF453A]/16 dark:text-[#FF6961]">
               <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <div className="flex-1">
                 <p>{error}</p>
@@ -418,7 +418,7 @@ export function BankCard({
                   <button
                     type="button"
                     onClick={onOpenSettings}
-                    className="mt-1 font-semibold underline hover:text-rose-900 dark:hover:text-rose-200"
+                    className="mt-1 font-semibold underline hover:opacity-80"
                   >
                     Открыть настройки и указать API Key
                   </button>
@@ -432,7 +432,7 @@ export function BankCard({
       {/* Список категорий банка */}
       <div className="mt-3 flex-1 space-y-1.5">
         {sortedCategories.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-slate-200 py-5 text-center text-xs text-slate-400 dark:border-slate-700 dark:text-slate-500">
+          <p className="rounded-[12px] border border-dashed border-black/12 py-5 text-center text-xs text-[#8E8E93] dark:border-white/12">
             Категорий пока нет — загрузите скриншоты или добавьте вручную
           </p>
         ) : (
@@ -443,16 +443,16 @@ export function BankCard({
             const isBetterAvailable = overlap?.type === 'better_available';
 
             let rowStyle =
-              'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/70';
+              'bg-[#F2F2F7]/75 hover:bg-[#F2F2F7] dark:bg-[#2C2C2E]/65 dark:hover:bg-[#2C2C2E]';
             if (category.selected) {
               rowStyle =
-                'border-emerald-400 bg-emerald-50/90 shadow-2xs ring-1 ring-emerald-400/40 dark:border-emerald-500/50 dark:bg-emerald-500/15 dark:ring-emerald-500/30';
+                'bg-[#34C759]/12 ring-1 ring-[#34C759]/45 dark:bg-[#30D158]/16 dark:ring-[#30D158]/40';
             } else if (isBetterThanSelected) {
               rowStyle =
-                'border-amber-300/90 bg-amber-50/60 hover:border-amber-400 hover:bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/15 dark:hover:border-amber-400/60 dark:hover:bg-amber-500/20';
+                'bg-[#FF9500]/12 ring-1 ring-[#FF9500]/45 hover:bg-[#FF9500]/16 dark:bg-[#FF9F0A]/15 dark:ring-[#FF9F0A]/40 dark:hover:bg-[#FF9F0A]/22';
             } else if (isCovered) {
               rowStyle =
-                'border-slate-200/70 bg-slate-100/85 hover:border-slate-300/80 hover:bg-slate-100 dark:border-slate-800/70 dark:bg-slate-800/40 dark:hover:border-slate-700 dark:hover:bg-slate-800/65';
+                'bg-black/[0.03] hover:bg-black/[0.05] dark:bg-white/[0.04] dark:hover:bg-white/[0.07]';
             }
 
             const limitBadge = formatSelectionLimitBadge(
@@ -477,18 +477,18 @@ export function BankCard({
                     onToggleCategory(bank.id, category.id);
                   }
                 }}
-                className={`group flex cursor-pointer flex-col rounded-xl border px-2.5 py-2 transition select-none ${rowStyle}`}
+                className={`group flex cursor-pointer flex-col rounded-[12px] px-2.5 py-2 transition select-none ${rowStyle}`}
               >
                 <div className="flex min-w-0 flex-nowrap items-center justify-between gap-1.5">
                   <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5">
                     {/* Чекбокс-индикатор */}
                     <span
-                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-md border transition ${
+                      className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border transition ${
                         category.selected
-                          ? 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500'
+                          ? 'border-[#34C759] bg-[#34C759] text-white dark:border-[#30D158] dark:bg-[#30D158] dark:text-[#052E16]'
                           : isCovered
-                            ? 'border-slate-300/80 bg-slate-50 group-hover:border-slate-400 dark:border-slate-700 dark:bg-slate-800/70 dark:group-hover:border-slate-500'
-                            : 'border-slate-300 bg-white group-hover:border-slate-400 dark:border-slate-600 dark:bg-slate-800 dark:group-hover:border-slate-500'
+                            ? 'border-black/15 bg-white/60 group-hover:border-black/30 dark:border-white/15 dark:bg-[#1C1C1E]/60 dark:group-hover:border-white/30'
+                            : 'border-black/20 bg-white group-hover:border-[#007AFF] dark:border-white/25 dark:bg-[#1C1C1E] dark:group-hover:border-[#0A84FF]'
                       }`}
                     >
                       {category.selected && <Check className="h-3 w-3 stroke-[3]" />}
@@ -499,10 +499,10 @@ export function BankCard({
                         title={category.rawName}
                         className={`min-w-0 truncate text-sm font-medium leading-snug ${
                           category.selected
-                            ? 'text-emerald-950 dark:text-emerald-100'
+                            ? 'text-[#144D22] dark:text-[#D1FAE5]'
                             : isCovered
-                              ? 'text-slate-400 dark:text-slate-500'
-                              : 'text-slate-800 dark:text-slate-100'
+                              ? 'text-[#8E8E93]'
+                              : 'text-[#1C1C1E] dark:text-[#F5F5F7]'
                         }`}
                       >
                         {category.rawName}
@@ -510,10 +510,10 @@ export function BankCard({
                       <span
                         className={`inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
                           category.selected
-                            ? 'bg-emerald-100/80 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200'
+                            ? 'bg-[#34C759]/16 text-[#248A3D] dark:bg-[#30D158]/20 dark:text-[#6EE79D]'
                             : isCovered
-                              ? 'bg-slate-200/70 text-slate-400 dark:bg-slate-800 dark:text-slate-500'
-                              : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300'
+                              ? 'bg-black/[0.04] text-[#8E8E93] dark:bg-white/[0.06]'
+                              : 'bg-black/[0.05] text-[#6C6C70] dark:bg-white/[0.09] dark:text-[#AEAEB2]'
                         }`}
                       >
                         <span>{TAG_EMOJI[category.tag]}</span>
@@ -527,12 +527,12 @@ export function BankCard({
                     <span
                       className={`shrink-0 whitespace-nowrap rounded-lg px-1 py-0.5 text-sm tabular-nums ${
                         category.selected
-                          ? 'font-bold text-emerald-700 dark:text-emerald-400'
+                          ? 'font-bold text-[#248A3D] dark:text-[#30D158]'
                           : isBetterThanSelected
-                            ? 'font-bold text-amber-700 dark:text-amber-300'
+                            ? 'font-bold text-[#B25E09] dark:text-[#FFD60A]'
                             : isCovered
-                              ? 'font-semibold text-slate-400 dark:text-slate-500'
-                              : 'font-bold text-slate-900 dark:text-slate-100'
+                              ? 'font-semibold text-[#8E8E93]'
+                              : 'font-bold text-[#1C1C1E] dark:text-[#F5F5F7]'
                       }`}
                     >
                       {formatPercent(category.percent)}%
@@ -545,7 +545,7 @@ export function BankCard({
                           e.stopPropagation();
                           onEditCategoryClick(bank, category);
                         }}
-                        className="rounded-md p-1 text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                        className="rounded-md p-1 text-[#8E8E93] transition hover:bg-black/[0.06] hover:text-[#1C1C1E] dark:hover:bg-white/[0.1] dark:hover:text-white"
                         title="Редактировать категорию"
                         aria-label={`Редактировать ${category.rawName}`}
                       >
@@ -557,7 +557,7 @@ export function BankCard({
                           e.stopPropagation();
                           onDeleteCategory(bank.id, category.id);
                         }}
-                        className="rounded-md p-1 text-slate-400 transition hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-500/20 dark:hover:text-rose-400"
+                        className="rounded-md p-1 text-[#8E8E93] transition hover:bg-[#FF3B30]/12 hover:text-[#FF3B30] dark:hover:bg-[#FF453A]/18 dark:hover:text-[#FF453A]"
                         title="Удалить категорию"
                         aria-label={`Удалить ${category.rawName}`}
                       >
@@ -568,13 +568,13 @@ export function BankCard({
                 </div>
 
                 {hasSecondaryRow && (
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-5.5">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-6">
                     {limitBadge && (
                       <div
                         className={`inline-flex max-w-full flex-wrap break-words rounded-md px-1.5 py-0.5 text-[11px] font-medium tabular-nums ${
                           isCovered
-                            ? 'bg-slate-200/60 text-slate-400 dark:bg-slate-800 dark:text-slate-500'
-                            : 'bg-teal-50 text-teal-800 ring-1 ring-teal-200/80 dark:bg-teal-500/15 dark:text-teal-300 dark:ring-teal-500/30'
+                            ? 'bg-black/[0.04] text-[#8E8E93] dark:bg-white/[0.06]'
+                            : 'bg-[#30B0C7]/12 text-[#0B6E82] dark:bg-[#40C8E0]/16 dark:text-[#64D2FF]'
                         }`}
                       >
                         {limitBadge}
@@ -585,8 +585,8 @@ export function BankCard({
                       <div
                         className={`inline-flex max-w-full flex-wrap break-words rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
                           isCovered
-                            ? 'bg-slate-200/60 text-slate-400 dark:bg-slate-800 dark:text-slate-500'
-                            : 'bg-violet-50 text-violet-700 ring-1 ring-violet-200/70 dark:bg-violet-500/15 dark:text-violet-300 dark:ring-violet-500/30'
+                            ? 'bg-black/[0.04] text-[#8E8E93] dark:bg-white/[0.06]'
+                            : 'bg-[#AF52DE]/12 text-[#7D2CA3] dark:bg-[#BF5AF2]/16 dark:text-[#DA8FFF]'
                         }`}
                       >
                         {category.condition}
@@ -595,7 +595,7 @@ export function BankCard({
 
                     {/* Подсветка выгодности / дублей по приоритету */}
                     {isCovered && overlap && (
-                      <div className="inline-flex max-w-full flex-wrap rounded-md bg-slate-200/85 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                      <div className="inline-flex max-w-full flex-wrap rounded-md bg-black/[0.05] px-1.5 py-0.5 text-[11px] font-medium text-[#6C6C70] dark:bg-white/[0.08] dark:text-[#AEAEB2]">
                         Уже выбрано: {formatPercent(overlap.bestPercent)}% (
                         {overlap.sourceOwner} · {overlap.sourceBankName})
                       </div>
@@ -603,7 +603,7 @@ export function BankCard({
 
                     {isBetterThanSelected && overlap && (
                       <div
-                        className="inline-flex max-w-full flex-wrap rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-400/50 dark:bg-amber-500/20 dark:text-amber-300 dark:ring-amber-500/40"
+                        className="inline-flex max-w-full flex-wrap rounded-md bg-[#FF9500]/16 px-1.5 py-0.5 text-[11px] font-semibold text-[#9C5700] dark:bg-[#FF9F0A]/22 dark:text-[#FFD60A]"
                         title={`Сейчас выбрано в: ${overlap.sourceOwner} · ${overlap.sourceBankName}`}
                       >
                         Выгоднее выбранного: {formatPercent(category.percent)}% vs{' '}
@@ -613,7 +613,7 @@ export function BankCard({
                     )}
 
                     {isBetterAvailable && overlap && (
-                      <div className="inline-flex max-w-full flex-wrap rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-sky-900/80 ring-1 ring-sky-200/70 dark:bg-sky-500/15 dark:text-sky-300 dark:ring-sky-500/30">
+                      <div className="inline-flex max-w-full flex-wrap rounded-md bg-[#007AFF]/10 px-1.5 py-0.5 text-[11px] font-medium text-[#005BBF] dark:bg-[#0A84FF]/16 dark:text-[#64D2FF]">
                         Есть выгоднее: {formatPercent(overlap.bestPercent)}% (
                         {overlap.sourceOwner} · {overlap.sourceBankName})
                       </div>

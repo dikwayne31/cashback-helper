@@ -91,7 +91,7 @@ export function CustomMerchantModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 backdrop-blur-xs dark:bg-slate-950/75 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 backdrop-blur-[4px] dark:bg-black/65 sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
@@ -101,14 +101,14 @@ export function CustomMerchantModal({
           editingMerchant ? 'Редактировать магазин' : 'Добавить свой магазин'
         }
         onClick={(e) => e.stopPropagation()}
-        className="animate-sheet-up w-full overflow-hidden rounded-t-2xl bg-white shadow-xl ring-1 ring-slate-200 pb-[max(1rem,env(safe-area-inset-bottom))] dark:bg-slate-900 dark:ring-slate-800 sm:max-w-md sm:rounded-2xl sm:pb-0"
+        className="animate-sheet-up w-full overflow-hidden rounded-t-[20px] bg-white shadow-2xl ring-1 ring-black/[0.06] pb-[max(1rem,env(safe-area-inset-bottom))] dark:bg-[#1C1C1E] dark:ring-white/[0.1] sm:max-w-md sm:rounded-[20px] sm:pb-0"
       >
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3.5 dark:border-slate-800 sm:px-5">
+        <div className="flex items-center justify-between border-b border-black/[0.07] px-4 py-3.5 dark:border-white/[0.09] sm:px-5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400">
+            <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#007AFF]/12 text-[#007AFF] dark:bg-[#0A84FF]/18 dark:text-[#0A84FF]">
               <Store className="h-4 w-4" />
             </div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+            <h2 className="text-base font-bold text-[#1C1C1E] dark:text-[#F5F5F7]">
               {editingMerchant ? 'Редактировать магазин' : 'Свой магазин и MCC'}
             </h2>
           </div>
@@ -116,17 +116,17 @@ export function CustomMerchantModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="flex h-7 w-7 items-center justify-center rounded-full bg-black/[0.06] text-[#6C6C70] transition hover:bg-black/[0.12] active:scale-90 dark:bg-white/[0.12] dark:text-[#AEAEB2] dark:hover:bg-white/[0.2]"
             aria-label="Закрыть"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4 stroke-[2.2]" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3.5 p-4 sm:p-5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+              <label className="mb-1 block text-xs font-medium text-[#6C6C70] dark:text-[#AEAEB2]">
                 Название магазина
               </label>
               <input
@@ -135,12 +135,12 @@ export function CustomMerchantModal({
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Например: У дома Пекарня"
                 autoFocus
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-hidden focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+                className="w-full rounded-[11px] border border-transparent bg-[#767680]/[0.09] px-3 py-2 text-sm text-[#1C1C1E] outline-hidden transition focus:border-[#007AFF]/40 focus:bg-white focus:ring-2 focus:ring-[#007AFF]/25 dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:placeholder:text-[#8E8E93] dark:focus:bg-[#2C2C2E] dark:focus:ring-[#0A84FF]/35"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+              <label className="mb-1 block text-xs font-medium text-[#6C6C70] dark:text-[#AEAEB2]">
                 MCC (4 цифры)
               </label>
               <input
@@ -152,19 +152,19 @@ export function CustomMerchantModal({
                   setMcc(e.target.value.replace(/[^\d]/g, '').slice(0, 4))
                 }
                 placeholder="5499"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 tabular-nums outline-hidden focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+                className="w-full rounded-[11px] border border-transparent bg-[#767680]/[0.09] px-3 py-2 text-sm text-[#1C1C1E] tabular-nums outline-hidden transition focus:border-[#007AFF]/40 focus:bg-white focus:ring-2 focus:ring-[#007AFF]/25 dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:placeholder:text-[#8E8E93] dark:focus:bg-[#2C2C2E] dark:focus:ring-[#0A84FF]/35"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+            <label className="mb-1 block text-xs font-medium text-[#6C6C70] dark:text-[#AEAEB2]">
               Тег категории
             </label>
             <select
               value={tag}
               onChange={(e) => setTag(e.target.value as NormalizedTag)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-hidden focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="w-full rounded-[11px] border border-transparent bg-[#767680]/[0.09] px-3 py-2 text-sm text-[#1C1C1E] outline-hidden transition focus:border-[#007AFF]/40 focus:bg-white focus:ring-2 focus:ring-[#007AFF]/25 dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:focus:bg-[#2C2C2E] dark:focus:ring-[#0A84FF]/35"
             >
               {NORMALIZED_TAGS.map((t) => (
                 <option key={t} value={t}>
@@ -175,7 +175,7 @@ export function CustomMerchantModal({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+            <label className="mb-1 block text-xs font-medium text-[#6C6C70] dark:text-[#AEAEB2]">
               Заметка (необязательно)
             </label>
             <input
@@ -184,12 +184,12 @@ export function CustomMerchantModal({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Например: терминал иногда бьёт 5499"
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-hidden focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+              className="w-full rounded-[11px] border border-transparent bg-[#767680]/[0.09] px-3 py-2 text-sm text-[#1C1C1E] outline-hidden transition focus:border-[#007AFF]/40 focus:bg-white focus:ring-2 focus:ring-[#007AFF]/25 dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:placeholder:text-[#8E8E93] dark:focus:bg-[#2C2C2E] dark:focus:ring-[#0A84FF]/35"
             />
           </div>
 
           {error && (
-            <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600 dark:bg-rose-500/15 dark:text-rose-300">
+            <p className="rounded-[10px] bg-[#FF3B30]/10 px-3 py-2 text-xs font-medium text-[#C8231A] dark:bg-[#FF453A]/16 dark:text-[#FF6961]">
               {error}
             </p>
           )}
@@ -198,13 +198,13 @@ export function CustomMerchantModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="rounded-[11px] bg-[#767680]/[0.12] px-4 py-2 text-sm font-medium text-[#1C1C1E] transition hover:bg-[#767680]/[0.18] active:scale-[0.98] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:hover:bg-[#3A3A3C]"
             >
               Отмена
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 dark:hover:bg-indigo-500"
+              className="rounded-[11px] bg-[#007AFF] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0066D6] active:scale-[0.98] dark:bg-[#0A84FF] dark:hover:bg-[#409CFF]"
             >
               {editingMerchant ? 'Сохранить' : 'Добавить'}
             </button>

@@ -76,7 +76,7 @@ function applyTheme(mode: ThemeMode): 'light' | 'dark' {
     document.documentElement.classList.toggle('dark', isDark);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute('content', isDark ? '#0f172a' : '#ffffff');
+      meta.setAttribute('content', isDark ? '#000000' : '#f2f2f7');
     }
     const schemeMeta = document.querySelector('meta[name="color-scheme"]');
     if (schemeMeta) {
@@ -919,7 +919,7 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-24 text-slate-900 dark:bg-slate-950 dark:text-slate-100 md:pb-12">
+    <div className="min-h-screen bg-[#F2F2F7] pb-24 text-[#1C1C1E] dark:bg-black dark:text-[#F5F5F7] md:pb-12">
       <Header
         activeTab={activeTab}
         activePeriod={activePeriod}
@@ -1157,12 +1157,12 @@ export function App() {
       {toast && (
         <div className="pointer-events-none fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 md:bottom-5">
           <div
-            className={`rounded-xl px-4 py-2.5 text-sm font-medium shadow-lg ring-1 ${
+            className={`ios-glass rounded-full px-4 py-2.5 text-sm font-medium shadow-lg ring-1 ${
               toast.tone === 'success'
-                ? 'bg-emerald-900 text-white ring-emerald-700 dark:bg-emerald-950 dark:text-emerald-100 dark:ring-emerald-700/80'
+                ? 'bg-[#1F8A3A]/92 text-white ring-[#34C759]/40 dark:bg-[#1C3824]/92 dark:text-[#30D158] dark:ring-[#30D158]/35'
                 : toast.tone === 'warning'
-                  ? 'bg-amber-900 text-amber-50 ring-amber-700 dark:bg-amber-950 dark:text-amber-100 dark:ring-amber-700/80'
-                  : 'bg-slate-900 text-white ring-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:ring-slate-600'
+                  ? 'bg-[#B25E09]/92 text-white ring-[#FF9500]/40 dark:bg-[#3A270C]/92 dark:text-[#FFD60A] dark:ring-[#FF9F0A]/35'
+                  : 'bg-[#1C1C1E]/92 text-white ring-white/15 dark:bg-[#2C2C2E]/95 dark:text-[#F5F5F7] dark:ring-white/15'
             }`}
           >
             {toast.message}
