@@ -12,8 +12,8 @@
 
 ## 3. Карта файлов (`src/` и `public/`)
 - `index.html` — PWA/iOS meta-теги (`theme-color`, `color-scheme`), относительные иконки `./`, pre-render скрипт темы (`dark` без мигания).
-- `public/manifest.json` — PWA-манифест (`start_url: "./"`, `scope: "./"`, `standalone`, `background_color: "#0B111F"`, иконки `?v=4`, без жёсткого `theme_color`).
-- `public/sw.js` — Service Worker (`family-cashback-v6`): кэширует статику, пропускает внешние API и `/src/`.
+- `public/manifest.json` — PWA-манифест (`start_url: "./"`, `scope: "./"`, `standalone`, `background_color: "#0B111F"`, иконки `?v=5`, без жёсткого `theme_color`).
+- `public/sw.js` — Service Worker (`family-cashback-v7`): кэширует статику, пропускает внешние API и `/src/`.
 - `public/icons/*` — PNG-иконки PWA/iOS/favicon на тёмно-синем фоне (`#0B111F`) с золотым `%` (`192`, `512`, `maskable`, `apple-touch-icon`, `favicon`).
 - `src/main.tsx` — точка входа React и регистрация `${import.meta.env.BASE_URL}sw.js`.
 - `src/index.css` — Tailwind v4, `@custom-variant dark`, скроллбары, `.no-scrollbar`, анимация `.animate-sheet-up` и базовые стили темы.

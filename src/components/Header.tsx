@@ -154,7 +154,7 @@ export function Header({
         {/* Логотип и название */}
         <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-initial md:gap-2.5">
           <img
-            src="./icons/icon-192.png?v=4"
+            src="./icons/icon-192.png?v=5"
             alt="Семейный кэшбэк"
             className="h-8 w-8 shrink-0 rounded-[9px] object-cover shadow-xs ring-1 ring-black/10 dark:ring-white/15 md:h-9 md:w-9 md:rounded-[10px]"
           />
