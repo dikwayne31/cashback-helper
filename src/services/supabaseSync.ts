@@ -70,6 +70,7 @@ export async function fetchCloudBanks(
   pinnedCategoryIds: string[];
   nextMonthCategoriesByBank: CategoriesByBank;
   nextMonthPinnedIds: string[];
+  updatedAt: string | null;
   migrated: boolean;
 }> {
   const client = getSupabaseClient(url, anonKey);
@@ -95,6 +96,7 @@ export async function fetchCloudBanks(
       pinnedCategoryIds: [],
       nextMonthCategoriesByBank: {},
       nextMonthPinnedIds: [],
+      updatedAt: null,
       migrated: false,
     };
   }
@@ -109,6 +111,7 @@ export async function fetchCloudBanks(
       pinnedCategoryIds: [],
       nextMonthCategoriesByBank: {},
       nextMonthPinnedIds: [],
+      updatedAt: null,
       migrated: banksRes.migrated,
     };
   }
@@ -120,18 +123,24 @@ export async function fetchCloudBanks(
       pinnedCategoryIds?: unknown;
       nextMonthCategoriesByBank?: unknown;
       nextMonthPinnedIds?: unknown;
+      updatedAt?: unknown;
     };
     const banksRes = sanitizeBanksListWithMeta(obj.banks);
     const merchantsRes = sanitizeCustomMerchantsListWithMeta(obj.customMerchants);
-    const validBankIds = banksRes.banks
-      ? new Set(banksRes.banks.map((b) => b.id))
-      : undefined;
+    const validBankIds =
+      banksRes.banks !== null
+        ? new Set(banksRes.banks.map((b) => b.id))
+        : undefined;
     const nextMonthRes = sanitizeCategoriesByBankWithMeta(
       obj.nextMonthCategoriesByBank,
       validBankIds
     );
     const pinnedCategoryIds = sanitizeStringArray(obj.pinnedCategoryIds);
     const nextMonthPinnedIds = sanitizeStringArray(obj.nextMonthPinnedIds);
+    const updatedAt =
+      typeof obj.updatedAt === 'string' && obj.updatedAt.trim()
+        ? obj.updatedAt.trim()
+        : null;
 
     return {
       exists: true,
@@ -140,6 +149,7 @@ export async function fetchCloudBanks(
       pinnedCategoryIds,
       nextMonthCategoriesByBank: nextMonthRes.map,
       nextMonthPinnedIds,
+      updatedAt,
       migrated:
         banksRes.migrated || merchantsRes.migrated || nextMonthRes.migrated,
     };
@@ -152,6 +162,7 @@ export async function fetchCloudBanks(
     pinnedCategoryIds: [],
     nextMonthCategoriesByBank: {},
     nextMonthPinnedIds: [],
+    updatedAt: null,
     migrated: false,
   };
 }
@@ -163,7 +174,8 @@ export async function saveCloudBanks(
   customMerchants: CustomMerchant[] = [],
   pinnedCategoryIds: string[] = [],
   nextMonthCategoriesByBank: CategoriesByBank = {},
-  nextMonthPinnedIds: string[] = []
+  nextMonthPinnedIds: string[] = [],
+  updatedAt?: string
 ): Promise<void> {
   const client = getSupabaseClient(url, anonKey);
   if (!client) {
@@ -176,7 +188,7 @@ export async function saveCloudBanks(
     pinnedCategoryIds,
     nextMonthCategoriesByBank,
     nextMonthPinnedIds,
-    updatedAt: new Date().toISOString(),
+    updatedAt: updatedAt ?? new Date().toISOString(),
   };
 
   const { error } = await client

@@ -36,6 +36,7 @@ import { normalizeSearchText, searchMerchantsAndMcc } from '../utils/mccSearch';
 import { loadCollapsedTags, saveCollapsedTags } from '../utils/storage';
 import { AllMerchantsModal } from './AllMerchantsModal';
 import { CheatsheetToolsSheet } from './CheatsheetToolsSheet';
+import { ConfirmModal } from './ConfirmModal';
 import { CustomMerchantModal } from './CustomMerchantModal';
 import {
   AiMccLookupTrigger,
@@ -100,6 +101,8 @@ export function CheatsheetTab({
 
   const [toolsOpen, setToolsOpen] = useState(false);
   const [allMerchantsOpen, setAllMerchantsOpen] = useState(false);
+  const [merchantToDelete, setMerchantToDelete] =
+    useState<CustomMerchant | null>(null);
   const [merchantModalState, setMerchantModalState] = useState<{
     open: boolean;
     editing: CustomMerchant | null;
@@ -347,6 +350,13 @@ export function CheatsheetTab({
     setMerchantModalState({ open: false, editing: null, initialQuery: '' });
   };
 
+  const handleConfirmDeleteMerchant = () => {
+    if (!merchantToDelete) return;
+    onDeleteCustomMerchant(merchantToDelete.id);
+    onNotify(`«${merchantToDelete.name}» удалён из вашей базы`, 'info');
+    setMerchantToDelete(null);
+  };
+
   return (
     <div className="mx-auto max-w-4xl space-y-2.5">
       {/* Верхняя панель: ровно 2 компактные строки */}
@@ -482,10 +492,7 @@ export function CheatsheetTab({
               initialQuery: '',
             })
           }
-          onDeleteCustomMerchant={(merchant) => {
-            onDeleteCustomMerchant(merchant.id);
-            onNotify(`«${merchant.name}» удалён из вашей базы`, 'info');
-          }}
+          onDeleteCustomMerchant={(merchant) => setMerchantToDelete(merchant)}
           onOpenAddMerchant={() => openAddMerchantModal(trimmedSearch)}
           onOpenSettings={onOpenSettings}
           onNotify={onNotify}
@@ -744,7 +751,8 @@ export function CheatsheetTab({
           setAllMerchantsOpen(false);
         }}
         onUpdateCustomMerchant={onUpdateCustomMerchant}
-        onDeleteCustomMerchant={onDeleteCustomMerchant}
+        onDeleteCustomMerchant={(merchant) => setMerchantToDelete(merchant)}
+        disableEscape={Boolean(merchantToDelete)}
         onAddCustomClick={() => {
           setAllMerchantsOpen(false);
           openAddMerchantModal('');
@@ -765,6 +773,20 @@ export function CheatsheetTab({
             initialQuery: '',
           })
         }
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(merchantToDelete)}
+        title={`Удалить магазин «${merchantToDelete?.name ?? ''}»?`}
+        description={
+          merchantToDelete
+            ? `Магазин (MCC ${merchantToDelete.mcc}) будет удалён из вашей личной базы.`
+            : ''
+        }
+        confirmLabel="Удалить"
+        variant="danger"
+        onConfirm={handleConfirmDeleteMerchant}
+        onCancel={() => setMerchantToDelete(null)}
       />
     </div>
   );

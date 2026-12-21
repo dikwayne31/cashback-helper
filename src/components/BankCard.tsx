@@ -73,11 +73,13 @@ export function BankCard({
   const [isRecognizing, setIsRecognizing] = useState(false);
   const [error, setError] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
   const screenshotsRef = useRef<PendingScreenshot[]>([]);
   screenshotsRef.current = screenshots;
 
   useEffect(() => {
     return () => {
+      abortControllerRef.current?.abort();
       for (const item of screenshotsRef.current) {
         URL.revokeObjectURL(item.previewUrl);
       }
@@ -109,23 +111,26 @@ export function BankCard({
     }
 
     setError('');
-    setScreenshots((prev) => {
-      const slotsLeft = MAX_SCREENSHOTS - prev.length;
-      if (slotsLeft <= 0) {
-        onNotify(`Максимум ${MAX_SCREENSHOTS} скриншотов за один запрос`, 'warning');
-        return prev;
-      }
-      const accepted = incoming.slice(0, slotsLeft);
-      if (incoming.length > slotsLeft) {
-        onNotify(`Добавлено ${accepted.length} из ${incoming.length} (лимит ${MAX_SCREENSHOTS})`, 'warning');
-      }
-      const mapped: PendingScreenshot[] = accepted.map((file) => ({
-        id: `${file.name}-${file.size}-${Math.random().toString(36).slice(2, 8)}`,
-        file,
-        previewUrl: URL.createObjectURL(file),
-      }));
-      return [...prev, ...mapped];
-    });
+    const slotsLeft = MAX_SCREENSHOTS - screenshotsRef.current.length;
+    if (slotsLeft <= 0) {
+      onNotify(`Максимум ${MAX_SCREENSHOTS} скриншотов за один запрос`, 'warning');
+      return;
+    }
+
+    const accepted = incoming.slice(0, slotsLeft);
+    if (incoming.length > slotsLeft) {
+      onNotify(
+        `Добавлено ${accepted.length} из ${incoming.length} (лимит ${MAX_SCREENSHOTS})`,
+        'warning'
+      );
+    }
+
+    const mapped: PendingScreenshot[] = accepted.map((file) => ({
+      id: `${file.name}-${file.size}-${Math.random().toString(36).slice(2, 8)}`,
+      file,
+      previewUrl: URL.createObjectURL(file),
+    }));
+    setScreenshots((prev) => [...prev, ...mapped]);
     setUploadOpen(true);
   };
 
@@ -169,9 +174,15 @@ export function BankCard({
     }
   };
 
+  const handleCancelRecognize = () => {
+    abortControllerRef.current?.abort();
+  };
+
   const handleRecognize = async () => {
     if (screenshots.length === 0) return;
     const targetPeriod = period;
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
     setIsRecognizing(true);
     setError('');
     try {
@@ -180,6 +191,7 @@ export function BankCard({
         apiKey,
         model,
         hasCreditCard: Boolean(bank.hasCreditCard),
+        signal: controller.signal,
       });
 
       if (recognized.length === 0) {
@@ -201,10 +213,17 @@ export function BankCard({
         'success'
       );
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        onNotify('Распознавание отменено', 'info');
+        return;
+      }
       const message =
         err instanceof Error ? err.message : 'Не удалось распознать скриншоты.';
       setError(message);
     } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
       setIsRecognizing(false);
     }
   };
@@ -397,14 +416,23 @@ export function BankCard({
                   )}
                 </button>
 
-                <button
-                  type="button"
-                  disabled={isRecognizing}
-                  onClick={clearScreenshots}
-                  className="rounded-[11px] bg-white px-2.5 py-2 text-xs font-medium text-[#6C6C70] ring-1 ring-black/[0.06] transition hover:bg-black/[0.03] disabled:opacity-50 dark:bg-[#2C2C2E] dark:text-[#AEAEB2] dark:ring-white/[0.08] dark:hover:bg-[#3A3A3C]"
-                >
-                  Очистить
-                </button>
+                {isRecognizing ? (
+                  <button
+                    type="button"
+                    onClick={handleCancelRecognize}
+                    className="rounded-[11px] bg-white px-2.5 py-2 text-xs font-medium text-[#FF3B30] ring-1 ring-[#FF3B30]/25 transition hover:bg-[#FF3B30]/8 dark:bg-[#2C2C2E] dark:text-[#FF453A] dark:ring-[#FF453A]/30 dark:hover:bg-[#FF453A]/15"
+                  >
+                    Отменить
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={clearScreenshots}
+                    className="rounded-[11px] bg-white px-2.5 py-2 text-xs font-medium text-[#6C6C70] ring-1 ring-black/[0.06] transition hover:bg-black/[0.03] dark:bg-[#2C2C2E] dark:text-[#AEAEB2] dark:ring-white/[0.08] dark:hover:bg-[#3A3A3C]"
+                  >
+                    Очистить
+                  </button>
+                )}
               </div>
             </div>
           )}

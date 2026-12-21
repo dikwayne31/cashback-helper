@@ -15,8 +15,9 @@ interface AllMerchantsModalProps {
   onClose: () => void;
   onSelectMerchant: (merchantName: string) => void;
   onUpdateCustomMerchant: (merchant: CustomMerchant) => void;
-  onDeleteCustomMerchant: (id: string) => void;
+  onDeleteCustomMerchant: (merchant: CustomMerchant) => void;
   onAddCustomClick: () => void;
+  disableEscape?: boolean;
   onNotify: (message: string, tone?: 'info' | 'warning' | 'success') => void;
 }
 
@@ -50,6 +51,7 @@ export function AllMerchantsModal({
   onUpdateCustomMerchant,
   onDeleteCustomMerchant,
   onAddCustomClick,
+  disableEscape = false,
   onNotify,
 }: AllMerchantsModalProps) {
   const [search, setSearch] = useState('');
@@ -64,7 +66,7 @@ export function AllMerchantsModal({
   }, [isOpen]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || disableEscape) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (editing) {
@@ -76,7 +78,7 @@ export function AllMerchantsModal({
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, editing, onClose]);
+  }, [isOpen, disableEscape, editing, onClose]);
 
   const allItems = useMemo<UnifiedMerchantItem[]>(() => {
     const customItems: UnifiedMerchantItem[] = [...customMerchants]
@@ -463,13 +465,9 @@ export function AllMerchantsModal({
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            onDeleteCustomMerchant(item.customMerchant!.id);
-                            onNotify(
-                              `«${item.customMerchant!.name}» удалён из вашей базы`,
-                              'info'
-                            );
-                          }}
+                          onClick={() =>
+                            onDeleteCustomMerchant(item.customMerchant!)
+                          }
                           className="rounded-lg p-1.5 text-[#8E8E93] transition hover:bg-[#FF3B30]/10 hover:text-[#FF3B30] dark:hover:bg-[#FF453A]/15 dark:hover:text-[#FF453A]"
                           title="Удалить"
                           aria-label={`Удалить ${item.name}`}

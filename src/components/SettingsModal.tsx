@@ -33,6 +33,7 @@ interface SettingsModalProps {
   onEditBank: (bank: Bank) => void;
   onDeleteBank: (bank: Bank) => void;
   onResetDefaultBanks: () => void;
+  disableEscape?: boolean;
   onClose: () => void;
 }
 
@@ -57,6 +58,7 @@ export function SettingsModal({
   onEditBank,
   onDeleteBank,
   onResetDefaultBanks,
+  disableEscape = false,
   onClose,
 }: SettingsModalProps) {
   const [apiKey, setApiKey] = useState(settings.geminiApiKey);
@@ -77,6 +79,17 @@ export function SettingsModal({
     setShowKey(false);
     setShowSupabaseKey(false);
   }, [isOpen, settings]);
+
+  useEffect(() => {
+    if (!isOpen || disableEscape) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, disableEscape, onClose]);
 
   if (!isOpen) return null;
 

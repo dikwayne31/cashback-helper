@@ -116,7 +116,7 @@ function SyncStatusBadge({
       {compact ? (
         <span className="hidden min-[390px]:inline">Локально</span>
       ) : (
-        <span>Офлайн</span>
+        <span>Локально</span>
       )}
     </button>
   );

@@ -11,6 +11,7 @@ import {
 import { Bank, CategoryItem, OWNERS, Owner, PeriodMode } from '../types';
 import { RecognizedCategory } from '../services/gemini';
 import { loadSelectionOwners, saveSelectionOwners } from '../utils/storage';
+import { formatBanksCountRu } from '../utils/overlap';
 import { BankCard } from './BankCard';
 
 interface SelectionTabProps {
@@ -331,13 +332,8 @@ export function SelectionTab({
                   {owner}
                 </span>
                 <span className="text-xs font-medium text-[#8E8E93] tabular-nums">
-                  {ownerBanks.length}{' '}
-                  {ownerBanks.length === 1
-                    ? 'банк'
-                    : ownerBanks.length < 5
-                      ? 'банка'
-                      : 'банков'}{' '}
-                  · выбрано {ownerSelectedCount}
+                  {formatBanksCountRu(ownerBanks.length)} · выбрано{' '}
+                  {ownerSelectedCount}
                 </span>
               </div>
 

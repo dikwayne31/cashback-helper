@@ -5,7 +5,7 @@ import {
   NormalizedTag,
 } from '../types';
 import { compressImageToJpegBase64 } from '../utils/imageCompression';
-import { normalizeName } from '../utils/overlap';
+import { normalizeCategoryName } from '../utils/overlap';
 import { migrateLegacyTag } from '../utils/storage';
 import { parseMaxCashback } from '../utils/cashbackLimit';
 
@@ -113,12 +113,26 @@ async function callGeminiJson(params: {
   model: string;
   emptyResponseMessage: string;
   responseSchema?: Record<string, unknown>;
+  timeoutMs?: number;
+  signal?: AbortSignal;
 }): Promise<unknown> {
-  const { parts, apiKey, model, emptyResponseMessage, responseSchema } = params;
+  const {
+    parts,
+    apiKey,
+    model,
+    emptyResponseMessage,
+    responseSchema,
+    timeoutMs = 45_000,
+    signal,
+  } = params;
 
   const trimmedKey = apiKey.trim();
   if (!trimmedKey) {
     throw new Error('Не указан Gemini API Key. Откройте «Настройки» и сохраните ключ.');
+  }
+
+  if (signal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
   }
 
   const trimmedModel = model.trim() || DEFAULT_GEMINI_MODEL;
@@ -126,65 +140,100 @@ async function callGeminiJson(params: {
     trimmedModel
   )}:generateContent?key=${encodeURIComponent(trimmedKey)}`;
 
+  const controller = new AbortController();
+  let didTimeout = false;
+  const onExternalAbort = () => controller.abort();
+  signal?.addEventListener('abort', onExternalAbort, { once: true });
+  const timeoutId = globalThis.setTimeout(() => {
+    didTimeout = true;
+    controller.abort();
+  }, timeoutMs);
+
   let response: Response;
-  try {
-    response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        contents: [{ parts }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.1,
-          ...(responseSchema ? { responseSchema } : {}),
-        },
-      }),
-    });
-  } catch {
-    throw new Error('Не удалось связаться с Gemini API. Проверьте подключение к интернету.');
-  }
-
-  if (!response.ok) {
-    let serverMessage = '';
-    try {
-      const errorJson = (await response.json()) as { error?: { message?: string } };
-      serverMessage = errorJson.error?.message || '';
-    } catch {
-      // ignore
-    }
-
-    if (response.status === 400 || response.status === 401 || response.status === 403) {
-      throw new Error(
-        serverMessage
-          ? `Ошибка доступа к Gemini API (${response.status}): ${serverMessage}`
-          : 'Неверный Gemini API Key или нет доступа к выбранной модели.'
-      );
-    }
-    if (response.status === 404) {
-      throw new Error(
-        `Модель «${trimmedModel}» не найдена. Попробуйте выбрать другую модель в «Настройках».`
-      );
-    }
-    if (response.status === 429) {
-      throw new Error('Превышен лимит запросов к Gemini API (429). Подождите немного и повторите.');
-    }
-
-    throw new Error(
-      serverMessage
-        ? `Ошибка Gemini API (${response.status}): ${serverMessage}`
-        : `Ошибка Gemini API: HTTP ${response.status}`
-    );
-  }
-
-  const payload = (await response.json()) as {
+  let payload: {
     candidates?: Array<{
       content?: {
         parts?: Array<{ text?: string }>;
       };
     }>;
   };
+  try {
+    try {
+      response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.1,
+            ...(responseSchema ? { responseSchema } : {}),
+          },
+        }),
+      });
+    } catch (err) {
+      if (didTimeout) {
+        throw new Error('Превышено время ожидания ответа от Gemini API. Попробуйте ещё раз.');
+      }
+      if (signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+        throw new DOMException('Aborted', 'AbortError');
+      }
+      throw new Error('Не удалось связаться с Gemini API. Проверьте подключение к интернету.');
+    }
+
+    if (!response.ok) {
+      let serverMessage = '';
+      try {
+        const errorJson = (await response.json()) as { error?: { message?: string } };
+        serverMessage = errorJson.error?.message || '';
+      } catch {
+        // ignore
+      }
+
+      if (response.status === 401 || response.status === 403) {
+        throw new Error(
+          serverMessage
+            ? `Ошибка доступа к Gemini API (${response.status}): ${serverMessage}`
+            : 'Неверный Gemini API Key или нет доступа к выбранной модели.'
+        );
+      }
+      if (response.status === 400) {
+        throw new Error(
+          serverMessage
+            ? `Некорректный запрос к Gemini API (400): ${serverMessage}`
+            : 'Некорректный запрос к Gemini API (400). Проверьте настройки модели, API-ключ или скриншоты.'
+        );
+      }
+      if (response.status === 404) {
+        throw new Error(
+          `Модель «${trimmedModel}» не найдена. Попробуйте выбрать другую модель в «Настройках».`
+        );
+      }
+      if (response.status === 429) {
+        throw new Error('Превышен лимит запросов к Gemini API (429). Подождите немного и повторите.');
+      }
+
+      throw new Error(
+        serverMessage
+          ? `Ошибка Gemini API (${response.status}): ${serverMessage}`
+          : `Ошибка Gemini API: HTTP ${response.status}`
+      );
+    }
+
+    payload = (await response.json()) as {
+      candidates?: Array<{
+        content?: {
+          parts?: Array<{ text?: string }>;
+        };
+      }>;
+    };
+  } finally {
+    globalThis.clearTimeout(timeoutId);
+    signal?.removeEventListener('abort', onExternalAbort);
+  }
 
   const rawText =
     payload.candidates?.[0]?.content?.parts
@@ -208,16 +257,29 @@ export async function recognizeCashbackScreenshots(params: {
   apiKey: string;
   model: string;
   hasCreditCard?: boolean;
+  signal?: AbortSignal;
+  timeoutMs?: number;
 }): Promise<RecognizedCategory[]> {
-  const { files, apiKey, model, hasCreditCard = false } = params;
+  const {
+    files,
+    apiKey,
+    model,
+    hasCreditCard = false,
+    signal,
+    timeoutMs = 45_000,
+  } = params;
 
   if (files.length === 0) {
     throw new Error('Выберите хотя бы один скриншот для распознавания.');
   }
 
-  const encodedImages = await Promise.all(
-    files.map((file) => compressImageToJpegBase64(file, 1200, 0.75))
-  );
+  const encodedImages: Awaited<ReturnType<typeof compressImageToJpegBase64>>[] = [];
+  for (const file of files) {
+    if (signal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    encodedImages.push(await compressImageToJpegBase64(file, 1200, 0.75));
+  }
 
   const parts: GeminiPart[] = [
     { text: buildCashbackRecognitionPrompt(Boolean(hasCreditCard)) },
@@ -236,6 +298,8 @@ export async function recognizeCashbackScreenshots(params: {
     emptyResponseMessage:
       'Gemini вернул пустой ответ. Попробуйте более чёткие скриншоты.',
     responseSchema: CASHBACK_RECOGNITION_SCHEMA,
+    signal,
+    timeoutMs,
   });
 
   if (!Array.isArray(parsed)) {
@@ -255,7 +319,7 @@ export async function recognizeCashbackScreenshots(params: {
     const condition =
       typeof obj.condition === 'string' ? obj.condition.trim().slice(0, 120) : '';
     const maxCashback = parseMaxCashback(obj.maxCashback);
-    const dedupeKey = `${normalizeName(rawName)}::${percent}`;
+    const dedupeKey = `${normalizeCategoryName(rawName)}::${percent}`;
 
     const existing = deduped.get(dedupeKey);
     if (!existing) {
@@ -286,8 +350,10 @@ export async function lookupMerchantMccWithGemini(params: {
   query: string;
   apiKey: string;
   model: string;
+  signal?: AbortSignal;
+  timeoutMs?: number;
 }): Promise<GeminiMccLookupResult> {
-  const { query, apiKey, model } = params;
+  const { query, apiKey, model, signal, timeoutMs = 25_000 } = params;
   const trimmedQuery = query.trim();
   if (!trimmedQuery) {
     throw new Error('Введите название магазина или 4-значный MCC.');
@@ -306,6 +372,8 @@ export async function lookupMerchantMccWithGemini(params: {
     apiKey,
     model,
     emptyResponseMessage: 'Gemini не вернул данные по этому запросу.',
+    signal,
+    timeoutMs,
   });
 
   const candidate = Array.isArray(parsed) ? parsed[0] : parsed;

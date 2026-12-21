@@ -25,8 +25,14 @@ const NEXT_MONTH_PINNED_IDS_STORAGE_KEY =
   'family-cashback-next-month-pinned-ids-v1';
 const SELECTION_OWNERS_STORAGE_KEY = 'family-cashback-selection-owners-v1';
 const COLLAPSED_TAGS_STORAGE_KEY = 'family-cashback-collapsed-tags-v1';
+const PENDING_SYNC_STORAGE_KEY = 'family-cashback-pending-sync-v1';
 export const THEME_STORAGE_KEY = 'family-cashback-theme-v1';
 const CURRENT_SETTINGS_VERSION = 2;
+
+export interface PendingSyncState {
+  dirty: boolean;
+  updatedAt: string | null;
+}
 
 const VALID_TAGS = new Set<string>(NORMALIZED_TAGS);
 const ART_AND_MUSEUM_KEYWORDS = ['искусств', 'музе', 'выставк', 'галере'];
@@ -149,6 +155,9 @@ export function sanitizeBanksListWithMeta(raw: unknown): {
   if (!Array.isArray(raw)) {
     return { banks: null, migrated: false };
   }
+  if (raw.length === 0) {
+    return { banks: [], migrated: false };
+  }
   let migrated = false;
   const banks: Bank[] = [];
   for (const rawBank of raw) {
@@ -174,7 +183,7 @@ export function loadBanks(): Bank[] {
     if (!raw) return createDefaultBanks();
     const parsed: unknown = JSON.parse(raw);
     const { banks, migrated } = sanitizeBanksListWithMeta(parsed);
-    if (!banks) return createDefaultBanks();
+    if (banks === null) return createDefaultBanks();
     if (migrated) {
       saveBanks(banks);
     }
@@ -527,6 +536,38 @@ export function loadThemeMode(): ThemeMode {
 export function saveThemeMode(mode: ThemeMode): void {
   try {
     localStorage.setItem(THEME_STORAGE_KEY, mode);
+  } catch {
+    // Игнорируем ошибку квоты или недоступности localStorage
+  }
+}
+
+export function loadPendingSyncState(): PendingSyncState {
+  try {
+    const raw = localStorage.getItem(PENDING_SYNC_STORAGE_KEY);
+    if (!raw) return { dirty: false, updatedAt: null };
+    const parsed = JSON.parse(raw) as Partial<PendingSyncState>;
+    const updatedAt =
+      typeof parsed.updatedAt === 'string' && parsed.updatedAt.trim()
+        ? parsed.updatedAt.trim()
+        : null;
+    return {
+      dirty: Boolean(parsed.dirty),
+      updatedAt,
+    };
+  } catch {
+    return { dirty: false, updatedAt: null };
+  }
+}
+
+export function savePendingSyncState(state: PendingSyncState): void {
+  try {
+    localStorage.setItem(
+      PENDING_SYNC_STORAGE_KEY,
+      JSON.stringify({
+        dirty: Boolean(state.dirty),
+        updatedAt: state.updatedAt ?? null,
+      })
+    );
   } catch {
     // Игнорируем ошибку квоты или недоступности localStorage
   }
