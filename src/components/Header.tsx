@@ -1,12 +1,12 @@
 import {
   Cloud,
   CloudOff,
+  CreditCard,
+  ListChecks,
   Loader2,
   Moon,
   RotateCcw,
   Settings,
-  Sparkles,
-  Store,
   Sun,
 } from 'lucide-react';
 import { ActiveTab, PeriodMode, SyncStatus } from '../types';
@@ -15,7 +15,6 @@ interface HeaderProps {
   activeTab: ActiveTab;
   activePeriod: PeriodMode;
   onTabChange: (tab: ActiveTab) => void;
-  selectedCount: number;
   hasApiKey: boolean;
   syncStatus: SyncStatus;
   syncError: string;
@@ -126,7 +125,6 @@ export function Header({
   activeTab,
   activePeriod,
   onTabChange,
-  selectedCount,
   hasApiKey,
   syncStatus,
   syncError,
@@ -155,12 +153,12 @@ export function Header({
         <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-initial md:gap-2.5">
           <img
             src="./icons/icon-192.png?v=5"
-            alt="Семейный кэшбэк"
+            alt="Cashback"
             className="h-8 w-8 shrink-0 rounded-[9px] object-cover shadow-xs ring-1 ring-black/10 dark:ring-white/15 md:h-9 md:w-9 md:rounded-[10px]"
           />
           <div className="min-w-0">
             <h1 className="truncate text-[15px] font-bold tracking-tight text-[#1C1C1E] dark:text-[#F5F5F7] md:text-lg">
-              Семейный кэшбэк
+              Cashback
             </h1>
             <p className="hidden text-xs text-[#8E8E93] md:block">
               Умный подбор категорий без пересечений
@@ -226,7 +224,7 @@ export function Header({
                 : 'text-[#6C6C70] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:text-white'
             }`}
           >
-            <Store
+            <CreditCard
               className={`h-4 w-4 shrink-0 ${
                 activeTab === 'cheatsheet'
                   ? 'text-[#007AFF] dark:text-[#0A84FF]'
@@ -234,15 +232,6 @@ export function Header({
               }`}
             />
             <span>Шпаргалка</span>
-            <span
-              className={`rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums ${
-                activeTab === 'cheatsheet'
-                  ? 'bg-[#007AFF]/12 text-[#007AFF] dark:bg-[#0A84FF]/22 dark:text-[#64D2FF]'
-                  : 'bg-black/[0.07] text-[#6C6C70] dark:bg-white/[0.1] dark:text-[#AEAEB2]'
-              }`}
-            >
-              {selectedCount}
-            </span>
           </button>
 
           <button
@@ -254,14 +243,14 @@ export function Header({
                 : 'text-[#6C6C70] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:text-white'
             }`}
           >
-            <Sparkles
+            <ListChecks
               className={`h-4 w-4 shrink-0 ${
                 activeTab === 'selection'
                   ? 'text-[#007AFF] dark:text-[#0A84FF]'
                   : 'text-[#8E8E93]'
               }`}
             />
-            <span>Выбор кэшбэка</span>
+            <span>Выбор</span>
           </button>
         </nav>
 

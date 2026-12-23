@@ -429,28 +429,29 @@ export function CheatsheetTab({
             })}
           </div>
 
-          <button
-            type="button"
-            disabled={!collapseAllEnabled}
-            onClick={handleToggleCollapseAll}
-            title={
-              allVisibleCollapsed
-                ? 'Развернуть все группы'
-                : 'Свернуть все группы'
-            }
-            aria-label={
-              allVisibleCollapsed
-                ? 'Развернуть все группы'
-                : 'Свернуть все группы'
-            }
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-white text-[#6C6C70] shadow-2xs ring-1 ring-black/[0.04] transition hover:bg-black/[0.03] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#1C1C1E] dark:text-[#AEAEB2] dark:ring-white/[0.08] dark:hover:bg-[#2C2C2E]"
-          >
-            {allVisibleCollapsed ? (
-              <ChevronsUpDown className="h-4 w-4" />
-            ) : (
-              <ChevronsDownUp className="h-4 w-4" />
-            )}
-          </button>
+          {collapseAllEnabled && (
+            <button
+              type="button"
+              onClick={handleToggleCollapseAll}
+              title={
+                allVisibleCollapsed
+                  ? 'Развернуть все группы'
+                  : 'Свернуть все группы'
+              }
+              aria-label={
+                allVisibleCollapsed
+                  ? 'Развернуть все группы'
+                  : 'Свернуть все группы'
+              }
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-white text-[#6C6C70] shadow-2xs ring-1 ring-black/[0.04] transition hover:bg-black/[0.03] active:scale-95 dark:bg-[#1C1C1E] dark:text-[#AEAEB2] dark:ring-white/[0.08] dark:hover:bg-[#2C2C2E]"
+            >
+              {allVisibleCollapsed ? (
+                <ChevronsUpDown className="h-4 w-4" />
+              ) : (
+                <ChevronsDownUp className="h-4 w-4" />
+              )}
+            </button>
+          )}
         </div>
 
         {/* Тонкая плашка-напоминание ТОЛЬКО если выбран Следующий месяц */}
@@ -475,28 +476,55 @@ export function CheatsheetTab({
 
       {/* Основной контент под 2 верхними строками */}
       {isScenarioA ? (
-        /* Сценарий А: найдены совпадения в базе магазинов или введён 4-значный MCC */
-        <MerchantSearchPanel
-          query={trimmedSearch}
-          merchantResults={merchantResults}
-          isFourDigitMcc={isFourDigitMcc}
-          ownerFilteredBanks={ownerFilteredBanks}
-          period={period}
-          apiKey={apiKey}
-          model={model}
-          onAddCustomMerchant={onAddCustomMerchant}
-          onEditCustomMerchant={(merchant) =>
-            setMerchantModalState({
-              open: true,
-              editing: merchant,
-              initialQuery: '',
-            })
-          }
-          onDeleteCustomMerchant={(merchant) => setMerchantToDelete(merchant)}
-          onOpenAddMerchant={() => openAddMerchantModal(trimmedSearch)}
-          onOpenSettings={onOpenSettings}
-          onNotify={onNotify}
-        />
+        /* Сценарий А: найдены совпадения в базе магазинов или MCC + совпавшие категории пользователя */
+        <div className="space-y-3">
+          {filteredEntries.length > 0 && (
+            <section className="overflow-hidden rounded-[14px] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.04] dark:bg-[#1C1C1E] dark:ring-white/[0.07]">
+              <div className="flex items-center gap-1.5 border-b border-black/[0.07] bg-[#F9F9FB] px-3 py-1.5 dark:border-white/[0.08] dark:bg-[#252528]/80">
+                <h3 className="text-xs font-bold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                  Ваши категории
+                </h3>
+                <span className="text-[11px] font-medium text-[#8E8E93] tabular-nums">
+                  · {sortedByPercent.length}
+                </span>
+              </div>
+              <div className="divide-y divide-black/[0.07] dark:divide-white/[0.09]">
+                {sortedByPercent.map((entry) => (
+                  <CheatsheetRow
+                    key={entry.categoryId}
+                    entry={entry}
+                    showTag
+                    isPinned={pinnedSet.has(entry.categoryId)}
+                    onTogglePin={onTogglePinCategory}
+                    onUpdateCondition={onUpdateCategoryCondition}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+
+          <MerchantSearchPanel
+            query={trimmedSearch}
+            merchantResults={merchantResults}
+            isFourDigitMcc={isFourDigitMcc}
+            ownerFilteredBanks={ownerFilteredBanks}
+            period={period}
+            apiKey={apiKey}
+            model={model}
+            onAddCustomMerchant={onAddCustomMerchant}
+            onEditCustomMerchant={(merchant) =>
+              setMerchantModalState({
+                open: true,
+                editing: merchant,
+                initialQuery: '',
+              })
+            }
+            onDeleteCustomMerchant={(merchant) => setMerchantToDelete(merchant)}
+            onOpenAddMerchant={() => openAddMerchantModal(trimmedSearch)}
+            onOpenSettings={onOpenSettings}
+            onNotify={onNotify}
+          />
+        </div>
       ) : isSearchActive ? (
         filteredEntries.length > 0 ? (
           /* Сценарий Б: магазина в базе нет, но есть совпадения среди категорий/тегов/банков */

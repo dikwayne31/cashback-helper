@@ -1,6 +1,6 @@
 {
-  "name": "Семейный кэшбэк",
-  "short_name": "Кэшбэк",
+  "name": "Cashback",
+  "short_name": "Cashback",
   "description": "Подбор семейных категорий кэшбэка без пересечений и быстрая шпаргалка у кассы",
   "lang": "ru",
   "start_url": "./",

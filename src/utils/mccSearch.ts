@@ -16,6 +16,7 @@ export interface MerchantLookupResult {
   source: 'custom' | 'builtin' | 'mcc';
   name: string;
   aliases?: string[];
+  matchedAlias?: string;
   mccs: string[];
   mccDescriptions: MccDescription[];
   tag: NormalizedTag;
@@ -141,9 +142,23 @@ export function searchMerchantsAndMcc(
     const matchesMcc =
       (isMccQuery && bm.mccs.includes(digitsOnly)) ||
       (isPartialDigits && bm.mccs.some((code) => code.includes(digitsOnly)));
-    const nameScore = scoreMatch(normQuery, [bm.name, ...(bm.aliases ?? [])]);
+    const primaryNameScore = scoreMatch(normQuery, [bm.name]);
+    let bestAlias = '';
+    let bestAliasScore = 0;
+    for (const alias of bm.aliases ?? []) {
+      const aliasScore = scoreMatch(normQuery, [alias]);
+      if (aliasScore > bestAliasScore) {
+        bestAliasScore = aliasScore;
+        bestAlias = alias;
+      }
+    }
+    const nameScore = Math.max(primaryNameScore, bestAliasScore);
     if (!matchesMcc && nameScore === 0) continue;
 
+    const matchedAlias =
+      !matchesMcc && primaryNameScore === 0 && bestAliasScore > 0
+        ? bestAlias
+        : undefined;
     const mccDescriptions = buildMccDescriptions(bm.mccs);
     builtinResults.push({
       score: matchesMcc ? (bm.mccs[0] === digitsOnly ? 95 : 85) : nameScore,
@@ -152,6 +167,7 @@ export function searchMerchantsAndMcc(
         source: 'builtin',
         name: bm.name,
         aliases: bm.aliases,
+        ...(matchedAlias ? { matchedAlias } : {}),
         mccs: bm.mccs,
         mccDescriptions,
         tag: bm.tag,
@@ -167,34 +183,73 @@ export function searchMerchantsAndMcc(
     return a.result.name.localeCompare(b.result.name, 'ru');
   });
 
+  const mccNameResults: Array<{ score: number; result: MerchantLookupResult }> = [];
+  if (!isMccQuery && !isPartialDigits && normQuery.length >= 3) {
+    for (const info of Object.values(MCC_CODES)) {
+      const score = scoreMatch(normQuery, [info.name]);
+      if (score === 0) continue;
+      mccNameResults.push({
+        score,
+        result: {
+          id: `mcc-${info.code}`,
+          source: 'mcc',
+          name: `MCC ${info.code} — ${info.name}`,
+          mccs: [info.code],
+          mccDescriptions: [
+            { code: info.code, name: info.name, warning: info.warning },
+          ],
+          tag: info.tag,
+          warning: info.warning,
+        },
+      });
+    }
+    mccNameResults.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (a.result.name.length !== b.result.name.length) {
+        return a.result.name.length - b.result.name.length;
+      }
+      return a.result.name.localeCompare(b.result.name, 'ru');
+    });
+  }
+
   const results: MerchantLookupResult[] = [
     ...customResults.map((r) => r.result),
     ...builtinResults.slice(0, 6).map((r) => r.result),
   ];
 
+  const existingIds = new Set(results.map((r) => r.id));
+  for (const item of mccNameResults.slice(0, 4)) {
+    if (existingIds.has(item.result.id)) continue;
+    existingIds.add(item.result.id);
+    results.push(item.result);
+  }
+
   // Если искали конкретный 4-значный MCC, добавим карточку самого MCC из справочника
   if (isMccQuery && MCC_CODES[digitsOnly]) {
     const info = MCC_CODES[digitsOnly];
-    const relatedStores = BUILTIN_MERCHANTS.filter((m: BuiltinMerchant) =>
-      m.mccs.includes(digitsOnly)
-    )
-      .slice(0, 5)
-      .map((m) => m.name);
+    const mccId = `mcc-${info.code}`;
+    if (!results.some((r) => r.id === mccId)) {
+      const relatedStores = BUILTIN_MERCHANTS.filter((m: BuiltinMerchant) =>
+        m.mccs.includes(digitsOnly)
+      )
+        .slice(0, 5)
+        .map((m) => m.name);
 
-    results.unshift({
-      id: `mcc-${info.code}`,
-      source: 'mcc',
-      name:
-        relatedStores.length > 0
-          ? `MCC ${info.code} — ${info.name} (${relatedStores.join(', ')})`
-          : `MCC ${info.code} — ${info.name}`,
-      mccs: [info.code],
-      mccDescriptions: [
-        { code: info.code, name: info.name, warning: info.warning },
-      ],
-      tag: info.tag,
-      warning: info.warning,
-    });
+      results.unshift({
+        id: mccId,
+        source: 'mcc',
+        name:
+          relatedStores.length > 0
+            ? `MCC ${info.code} — ${info.name} (${relatedStores.join(', ')})`
+            : `MCC ${info.code} — ${info.name}`,
+        mccs: [info.code],
+        mccDescriptions: [
+          { code: info.code, name: info.name, warning: info.warning },
+        ],
+        tag: info.tag,
+        warning: info.warning,
+      });
+    }
   }
 
   return results;

@@ -13,7 +13,7 @@
 ## 3. Карта файлов (`src/` и `public/`)
 - `index.html` — PWA/iOS meta-теги (`theme-color`, `color-scheme`), относительные иконки `./`, pre-render скрипт темы (`dark` без мигания).
 - `public/manifest.json` — PWA-манифест (`start_url: "./"`, `scope: "./"`, `standalone`, `background_color: "#0B111F"`, иконки `?v=5`, без жёсткого `theme_color`).
-- `public/sw.js` — Service Worker (`family-cashback-v7`): кэширует статику, пропускает внешние API и `/src/`.
+- `public/sw.js` — Service Worker (`family-cashback-v8`): кэширует статику, пропускает внешние API и `/src/`.
 - `public/icons/*` — PNG-иконки PWA/iOS/favicon на тёмно-синем фоне (`#0B111F`) с золотым `%` (`192`, `512`, `maskable`, `apple-touch-icon`, `favicon`).
 - `src/main.tsx` — точка входа React и регистрация `${import.meta.env.BASE_URL}sw.js`.
 - `src/index.css` — Tailwind v4, `@custom-variant dark`, скроллбары, `.no-scrollbar`, анимация `.animate-sheet-up` и базовые стили темы.
@@ -27,19 +27,19 @@
 - `src/utils/overlap.ts` — `normalizeName()`, `normalizeCategoryName()`, `formatPercent()`, `formatBanksCountRu()`, `getOverlapInfo()` (пересечения между банками).
 - `src/utils/cashbackLimit.ts` — парсинг `maxCashback`, расчёт макс. суммы покупок и форматирование бейджей лимита.
 - `src/utils/autoSelect.ts` — детерминированный автоподбор: 1-й проход выбирает уникальные категории без «На всё», 2-й дозаполняет оставшиеся слоты лучшими по %.
-- `src/utils/mccSearch.ts` — ранжированный поиск по встроенной и `customMerchants` базам, единый подбор лучших карт (`findBestPaymentCards`: `primaryMatches` с промоутом «На всё» строго выше макс. % целевых категорий + `fallbackAllMatches`).
+- `src/utils/mccSearch.ts` — ранжированный поиск по встроенной базе (с `matchedAlias`), `customMerchants` и названиям кодов `MCC_CODES` (от 3 символов), единый подбор лучших карт (`findBestPaymentCards`: `primaryMatches` с промоутом «На всё» строго выше макс. % целевых категорий + `fallbackAllMatches`).
 - `src/utils/imageCompression.ts` — клиентское сжатие скриншотов через Canvas (до `1200px`, JPEG `0.75`, белый фон).
 - `src/utils/formatChatExport.ts` — форматирование текстовой шпаргалки для мессенджеров с учётом периода и заметок.
 - `src/utils/exportHelpers.ts` — расчёт дат/имён файлов (`cashback-YYYY-MM`) для `current`/`next` и `triggerBlobDownload`.
 - `src/utils/exportExcel.ts` — ленивая генерация светлого `.xlsx` (`exceljs`, 2 листа: «Шпаргалка» и «Все категории»).
 - `src/utils/exportPdf.ts` — ленивая генерация светлого A4 PDF (`pdfmake` + `vfs_fonts` `Roboto` для кириллицы).
-- `src/components/Header.tsx` — липкая шапка: 1 компактная строка на `< 768px`, вкладки на `>= 768px` («Шпаргалка» → «Выбор кэшбэка»), `SyncStatusBadge`, тема, «Очистить месяц», настройки.
-- `src/components/BottomTabBar.tsx` — фиксированная нижняя панель вкладок для мобильных (`< 768px`, «Шпаргалка» → «Выбор кэшбэка») с `safe-area-inset-bottom` и `backdrop-blur`.
+- `src/components/Header.tsx` — липкая шапка (`Cashback`): 1 компактная строка на `< 768px`, вкладки на `>= 768px` («Шпаргалка» `CreditCard` → «Выбор» `ListChecks`, без счётчика), `SyncStatusBadge`, тема, «Очистить месяц», настройки.
+- `src/components/BottomTabBar.tsx` — парящая нижняя панель-таблетка для мобильных (`< 768px`, «Шпаргалка» `CreditCard` → «Выбор» `ListChecks`, без бейджа) с `safe-area-inset-bottom` и `backdrop-blur`.
 - `src/components/SelectionTab.tsx` — вкладка «Выбор кэшбэка»: период `Текущий/Следующий`, перенос месяца, фильтр владельцев, автоподбор.
 - `src/components/BankCard.tsx` — карточка банка: бейдж «Кредитка», загрузка до 5 скринов, категории, лимиты и пересечения.
-- `src/components/CheatsheetTab.tsx` — компактная «Шпаргалка»: 2 верхние строки (единый поиск + кнопка шторки, `Все/Дима/Аня` + свернуть все), плашка следующего месяца, «Закреплённые», плотные строки со сворачиваемыми заметками и 3 сценария поиска.
+- `src/components/CheatsheetTab.tsx` — компактная «Шпаргалка»: 2 верхние строки (единый поиск + кнопка шторки, `Все/Дима/Аня` + скрываемая при неактивности кнопка свернуть все), плашка следующего месяца, «Закреплённые», плотные строки со сворачиваемыми заметками и 3 сценария поиска (в сценарии А сверху показывается блок «Ваши категории»).
 - `src/components/CheatsheetToolsSheet.tsx` — выезжающая снизу шторка (на десктопе модалка): период, сортировка, «Свой магазин», «Все магазины», экспорт Excel/PDF/текст.
-- `src/components/MerchantSearchPanel.tsx` — панель найденного магазина/MCC (горизонтальные чипсы, карточка MCC, склеенные варианты оплаты с бейджем «На всё» при промоуте и сворачиваемым при `> 1` банке аккордеоном «На всё» со сбросом при смене запроса/чипса, ИИ-поиск MCC, общие компоненты заметки банка).
+- `src/components/MerchantSearchPanel.tsx` — панель найденного магазина/MCC (горизонтальные чипсы с названием MCC, пометка совпавшего алиаса, карточка MCC, склеенные варианты оплаты с бейджем «На всё» при промоуте и сворачиваемым при `> 1` банке аккордеоном «На всё» со сбросом при смене запроса/чипса, ИИ-поиск MCC, общие компоненты заметки банка).
 - `src/components/CustomMerchantModal.tsx` — модалка добавления/редактирования своего магазина и MCC (с предзаполнением из поиска).
 - `src/components/AllMerchantsModal.tsx` — модалка со списком всех магазинов (встроенная база + «Мои»), поиск и CRUD своих.
 - `src/components/SettingsModal.tsx` — ключи Gemini/Supabase, пресеты моделей, 3-позиционная тема, DDL, CRUD банков.

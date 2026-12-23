@@ -565,7 +565,11 @@ export function MerchantSearchPanel({
             {merchantResults.map((item) => {
               const selected = item.id === activeMerchant.id;
               const chipLabel =
-                item.source === 'mcc' ? `MCC ${item.mccs[0]}` : item.name;
+                item.source === 'mcc'
+                  ? item.mccDescriptions[0]?.name
+                    ? `MCC ${item.mccs[0]} · ${item.mccDescriptions[0].name}`
+                    : `MCC ${item.mccs[0]}`
+                  : item.name;
               return (
                 <button
                   key={item.id}
@@ -573,13 +577,13 @@ export function MerchantSearchPanel({
                   role="option"
                   aria-selected={selected}
                   onClick={() => setSelectedId(item.id)}
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition active:scale-95 ${
+                  className={`inline-flex max-w-[220px] shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition active:scale-95 ${
                     selected
                       ? 'bg-[#007AFF] text-white shadow-xs dark:bg-[#0A84FF]'
                       : 'bg-white text-[#1C1C1E] ring-1 ring-black/[0.06] hover:bg-black/[0.03] dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:ring-white/[0.08] dark:hover:bg-[#2C2C2E]'
                   }`}
                 >
-                  <span>{chipLabel}</span>
+                  <span className="truncate">{chipLabel}</span>
                 </button>
               );
             })}
@@ -589,10 +593,17 @@ export function MerchantSearchPanel({
         {/* Компактная карточка выбранного магазина/MCC */}
         <div className="rounded-[14px] bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.04] dark:bg-[#1C1C1E] dark:ring-white/[0.08]">
           {/* Строка 1: название + ссылка mcc-codes.ru */}
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="min-w-0 truncate text-base font-bold text-[#1C1C1E] dark:text-[#F5F5F7]">
-              {activeMerchant.name}
-            </h3>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h3 className="truncate text-base font-bold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                {activeMerchant.name}
+              </h3>
+              {activeMerchant.matchedAlias && (
+                <p className="mt-0.5 text-[11px] text-[#8E8E93]">
+                  Совпало: «{activeMerchant.matchedAlias}»
+                </p>
+              )}
+            </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
               {activeMerchant.customMerchant && (

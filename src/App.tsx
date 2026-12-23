@@ -622,15 +622,6 @@ export function App() {
     [nextMonthCategoriesByBank]
   );
 
-  const cheatsheetSelectedCount = useMemo(
-    () =>
-      cheatsheetBanks.reduce(
-        (sum, bank) => sum + bank.categories.filter((c) => c.selected).length,
-        0
-      ),
-    [cheatsheetBanks]
-  );
-
   const selectionSelectedCount = useMemo(
     () =>
       selectionBanks.reduce(
@@ -1075,12 +1066,11 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F2F2F7] pb-24 text-[#1C1C1E] dark:bg-black dark:text-[#F5F5F7] md:pb-12">
+    <div className="min-h-screen bg-[#F2F2F7] pb-28 text-[#1C1C1E] dark:bg-black dark:text-[#F5F5F7] md:pb-12">
       <Header
         activeTab={activeTab}
         activePeriod={activePeriod}
         onTabChange={setActiveTab}
-        selectedCount={cheatsheetSelectedCount}
         hasApiKey={Boolean(settings.geminiApiKey.trim())}
         syncStatus={syncStatus}
         syncError={syncError}
@@ -1332,7 +1322,7 @@ export function App() {
 
       {/* Toast-уведомление */}
       {toast && (
-        <div className="pointer-events-none fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 md:bottom-5">
+        <div className="pointer-events-none fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 md:bottom-5">
           <div
             className={`ios-glass rounded-full px-4 py-2.5 text-sm font-medium shadow-lg ring-1 ${
               toast.tone === 'success'
@@ -1347,11 +1337,7 @@ export function App() {
         </div>
       )}
 
-      <BottomTabBar
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        selectedCount={cheatsheetSelectedCount}
-      />
+      <BottomTabBar activeTab={activeTab} onTabChange={setActiveTab} />
     </div>
   );
 }
