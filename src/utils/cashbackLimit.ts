@@ -1,3 +1,5 @@
+const MAX_CASHBACK_LIMIT = 10_000_000;
+
 /**
  * Парсит индивидуальный лимит кэшбэка категории в рублях.
  * Возвращает целое положительное число или null, если лимит не задан / некорректен.
@@ -8,7 +10,9 @@ export function parseMaxCashback(value: unknown): number | null {
   }
 
   if (typeof value === 'number') {
-    return Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+    return Number.isFinite(value) && value > 0 && value <= MAX_CASHBACK_LIMIT
+      ? Math.round(value)
+      : null;
   }
 
   if (typeof value === 'string') {
@@ -23,7 +27,9 @@ export function parseMaxCashback(value: unknown): number | null {
     }
 
     const num = Number(cleaned);
-    return Number.isFinite(num) && num > 0 ? Math.round(num) : null;
+    return Number.isFinite(num) && num > 0 && num <= MAX_CASHBACK_LIMIT
+      ? Math.round(num)
+      : null;
   }
 
   return null;

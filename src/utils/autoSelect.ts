@@ -1,8 +1,9 @@
-import { Bank, CategoryItem, NAME_ONLY_OVERLAP_TAGS } from '../types';
+import { Bank, CategoryItem, NAME_ONLY_OVERLAP_TAGS, Owner } from '../types';
 import { normalizeCategoryName } from './overlap';
 
 interface Candidate {
   bankId: string;
+  owner: Owner;
   bankIndex: number;
   availableCount: number;
   category: CategoryItem;
@@ -50,6 +51,7 @@ export function autoSelectCategories(banks: Bank[]): Bank[] {
     for (const category of bank.categories) {
       candidates.push({
         bankId: bank.id,
+        owner: bank.owner,
         bankIndex,
         availableCount,
         category,
@@ -84,6 +86,17 @@ export function autoSelectCategories(banks: Bank[]): Bank[] {
     if (usedKeys.has(key)) continue;
 
     usedKeys.add(key);
+    markSelected(candidate);
+  }
+
+  // Проход 1.5: по одной лучшей категории «На всё» на каждого владельца раньше дублей
+  const usedAllOwners = new Set<Owner>();
+  for (const candidate of sorted) {
+    if (candidate.category.tag !== 'На всё') continue;
+    if (usedAllOwners.has(candidate.owner)) continue;
+    if (!hasFreeSlot(candidate.bankId)) continue;
+
+    usedAllOwners.add(candidate.owner);
     markSelected(candidate);
   }
 

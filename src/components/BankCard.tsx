@@ -1,4 +1,4 @@
-import { DragEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { DragEvent, memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { Bank, CategoryItem, PeriodMode, TAG_EMOJI } from '../types';
 import { formatSelectionLimitBadge } from '../utils/cashbackLimit';
-import { formatPercent, getOverlapInfo } from '../utils/overlap';
+import { OverlapInfo, formatPercent } from '../utils/overlap';
 import {
   RecognizedCategory,
   recognizeCashbackScreenshots,
@@ -24,7 +24,7 @@ import {
 
 interface BankCardProps {
   bank: Bank;
-  allBanks: Bank[];
+  overlapByCategoryId: Map<string, OverlapInfo | null>;
   period: PeriodMode;
   apiKey: string;
   model: string;
@@ -51,9 +51,9 @@ interface PendingScreenshot {
 
 const MAX_SCREENSHOTS = 5;
 
-export function BankCard({
+export const BankCard = memo(function BankCard({
   bank,
-  allBanks,
+  overlapByCategoryId,
   period,
   apiKey,
   model,
@@ -68,7 +68,15 @@ export function BankCard({
   onNotify,
 }: BankCardProps) {
   const [uploadOpen, setUploadOpen] = useState(bank.categories.length === 0);
+  const prevCatCountRef = useRef(bank.categories.length);
   const [isDragOver, setIsDragOver] = useState(false);
+
+  useEffect(() => {
+    if (prevCatCountRef.current > 0 && bank.categories.length === 0) {
+      setUploadOpen(true);
+    }
+    prevCatCountRef.current = bank.categories.length;
+  }, [bank.categories.length]);
   const [screenshots, setScreenshots] = useState<PendingScreenshot[]>([]);
   const [isRecognizing, setIsRecognizing] = useState(false);
   const [error, setError] = useState('');
@@ -162,6 +170,9 @@ export function BankCard({
   const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.stopPropagation();
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      return;
+    }
     setIsDragOver(false);
   };
 
@@ -465,7 +476,7 @@ export function BankCard({
           </p>
         ) : (
           sortedCategories.map((category) => {
-            const overlap = getOverlapInfo(allBanks, bank.id, category);
+            const overlap = overlapByCategoryId.get(category.id) ?? null;
             const isCovered = overlap?.type === 'covered';
             const isBetterThanSelected = overlap?.type === 'better_than_selected';
             const isBetterAvailable = overlap?.type === 'better_available';
@@ -655,4 +666,4 @@ export function BankCard({
       </div>
     </article>
   );
-}
+});

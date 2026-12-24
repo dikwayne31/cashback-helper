@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { CreditCard, X } from 'lucide-react';
 import { Bank, OWNERS, Owner } from '../types';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 interface BankFormModalProps {
   isOpen: boolean;
@@ -29,6 +30,7 @@ export function BankFormModal({
   const [note, setNote] = useState('');
   const [hasCreditCard, setHasCreditCard] = useState(false);
   const [error, setError] = useState('');
+  useBodyScrollLock(isOpen);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -89,12 +91,12 @@ export function BankFormModal({
       onClick={onClose}
     >
       <div
-        className="animate-ios-modal w-full max-w-md rounded-[20px] bg-white p-5 shadow-2xl ring-1 ring-black/[0.06] dark:bg-[#1C1C1E] dark:ring-white/[0.1]"
+        className="animate-ios-modal flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-[20px] bg-white shadow-2xl ring-1 ring-black/[0.06] dark:bg-[#1C1C1E] dark:ring-white/[0.1]"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
       >
-        <div className="flex items-center justify-between border-b border-black/[0.07] pb-3 dark:border-white/[0.09]">
+        <div className="flex shrink-0 items-center justify-between border-b border-black/[0.07] px-5 pb-3 pt-5 dark:border-white/[0.09]">
           <h2 className="text-lg font-bold text-[#1C1C1E] dark:text-[#F5F5F7]">
             {editingBank ? 'Редактировать банк' : 'Добавить банк'}
           </h2>
@@ -108,7 +110,7 @@ export function BankFormModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+        <form onSubmit={handleSubmit} className="flex-1 space-y-4 overflow-y-auto px-5 pb-5 pt-4">
           <div>
             <label className="mb-1.5 block text-sm font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
               Владелец карты

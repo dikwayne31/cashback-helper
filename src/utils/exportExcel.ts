@@ -131,7 +131,7 @@ export async function exportCashbackToExcel(
           wrapText: colNumber === 6 || colNumber === 7,
         };
         if (colNumber === 3) {
-          cell.numFmt = '0.##"%"';
+          cell.numFmt = Number.isInteger(Number(cell.value)) ? '0"%"' : '0.##"%"';
           cell.font = { bold: true, color: { argb: 'FF047857' } };
         }
       }
@@ -229,7 +229,7 @@ export async function exportCashbackToExcel(
           wrapText: colNumber === 7,
         };
         if (colNumber === 5) {
-          cell.numFmt = '0.##"%"';
+          cell.numFmt = Number.isInteger(Number(cell.value)) ? '0"%"' : '0.##"%"';
           cell.font = isSelected
             ? { bold: true, color: { argb: 'FF166534' } }
             : { bold: true };

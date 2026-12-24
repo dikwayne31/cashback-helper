@@ -1,6 +1,9 @@
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { Bank, CategoriesByBank, CustomMerchant } from '../types';
 import {
+  collectBankCategoryIds,
+  collectNextMonthCategoryIds,
+  prunePinnedCategoryIds,
   sanitizeBanksListWithMeta,
   sanitizeCategoriesByBankWithMeta,
   sanitizeCustomMerchantsListWithMeta,
@@ -19,6 +22,13 @@ export interface CloudAppPayload {
   updatedAt: string;
 }
 
+export interface CloudPresentFields {
+  customMerchants: boolean;
+  pinnedCategoryIds: boolean;
+  nextMonthCategoriesByBank: boolean;
+  nextMonthPinnedIds: boolean;
+}
+
 let cachedUrl = '';
 let cachedKey = '';
 let cachedClient: SupabaseClient | null = null;
@@ -29,16 +39,20 @@ export function hasSupabaseConfig(url: string, anonKey: string): boolean {
   if (!trimmedUrl || !trimmedKey) return false;
   try {
     const parsed = new URL(trimmedUrl);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    if (parsed.protocol === 'https:') return true;
+    return (
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+    );
   } catch {
     return false;
   }
 }
 
-export function getSupabaseClient(
+export async function getSupabaseClient(
   url: string,
   anonKey: string
-): SupabaseClient | null {
+): Promise<SupabaseClient | null> {
   const trimmedUrl = url.trim();
   const trimmedKey = anonKey.trim();
   if (!hasSupabaseConfig(trimmedUrl, trimmedKey)) {
@@ -49,6 +63,7 @@ export function getSupabaseClient(
     return cachedClient;
   }
 
+  const { createClient } = await import('@supabase/supabase-js');
   cachedUrl = trimmedUrl;
   cachedKey = trimmedKey;
   cachedClient = createClient(trimmedUrl, trimmedKey, {
@@ -59,6 +74,13 @@ export function getSupabaseClient(
   });
   return cachedClient;
 }
+
+const EMPTY_PRESENT_FIELDS: CloudPresentFields = {
+  customMerchants: false,
+  pinnedCategoryIds: false,
+  nextMonthCategoriesByBank: false,
+  nextMonthPinnedIds: false,
+};
 
 export async function fetchCloudBanks(
   url: string,
@@ -72,8 +94,9 @@ export async function fetchCloudBanks(
   nextMonthPinnedIds: string[];
   updatedAt: string | null;
   migrated: boolean;
+  presentFields: CloudPresentFields;
 }> {
-  const client = getSupabaseClient(url, anonKey);
+  const client = await getSupabaseClient(url, anonKey);
   if (!client) {
     throw new Error('Некорректный Supabase URL или Anon Key');
   }
@@ -98,6 +121,7 @@ export async function fetchCloudBanks(
       nextMonthPinnedIds: [],
       updatedAt: null,
       migrated: false,
+      presentFields: EMPTY_PRESENT_FIELDS,
     };
   }
 
@@ -113,18 +137,22 @@ export async function fetchCloudBanks(
       nextMonthPinnedIds: [],
       updatedAt: null,
       migrated: banksRes.migrated,
+      presentFields: EMPTY_PRESENT_FIELDS,
     };
   }
 
   if (rawPayload && typeof rawPayload === 'object') {
-    const obj = rawPayload as {
-      banks?: unknown;
-      customMerchants?: unknown;
-      pinnedCategoryIds?: unknown;
-      nextMonthCategoriesByBank?: unknown;
-      nextMonthPinnedIds?: unknown;
-      updatedAt?: unknown;
+    const obj = rawPayload as Record<string, unknown>;
+    const hasField = (key: string): boolean =>
+      Object.prototype.hasOwnProperty.call(obj, key) && obj[key] !== undefined;
+
+    const presentFields: CloudPresentFields = {
+      customMerchants: hasField('customMerchants'),
+      pinnedCategoryIds: hasField('pinnedCategoryIds'),
+      nextMonthCategoriesByBank: hasField('nextMonthCategoriesByBank'),
+      nextMonthPinnedIds: hasField('nextMonthPinnedIds'),
     };
+
     const banksRes = sanitizeBanksListWithMeta(obj.banks);
     const merchantsRes = sanitizeCustomMerchantsListWithMeta(obj.customMerchants);
     const validBankIds =
@@ -135,8 +163,18 @@ export async function fetchCloudBanks(
       obj.nextMonthCategoriesByBank,
       validBankIds
     );
-    const pinnedCategoryIds = sanitizeStringArray(obj.pinnedCategoryIds);
-    const nextMonthPinnedIds = sanitizeStringArray(obj.nextMonthPinnedIds);
+    const rawPinnedIds = sanitizeStringArray(obj.pinnedCategoryIds);
+    const rawNextMonthPinnedIds = sanitizeStringArray(obj.nextMonthPinnedIds);
+
+    const pinnedCategoryIds =
+      banksRes.banks !== null
+        ? prunePinnedCategoryIds(rawPinnedIds, collectBankCategoryIds(banksRes.banks))
+        : rawPinnedIds;
+    const nextMonthPinnedIds = prunePinnedCategoryIds(
+      rawNextMonthPinnedIds,
+      collectNextMonthCategoryIds(nextMonthRes.map)
+    );
+
     const updatedAt =
       typeof obj.updatedAt === 'string' && obj.updatedAt.trim()
         ? obj.updatedAt.trim()
@@ -152,6 +190,7 @@ export async function fetchCloudBanks(
       updatedAt,
       migrated:
         banksRes.migrated || merchantsRes.migrated || nextMonthRes.migrated,
+      presentFields,
     };
   }
 
@@ -164,6 +203,7 @@ export async function fetchCloudBanks(
     nextMonthPinnedIds: [],
     updatedAt: null,
     migrated: false,
+    presentFields: EMPTY_PRESENT_FIELDS,
   };
 }
 
@@ -177,7 +217,7 @@ export async function saveCloudBanks(
   nextMonthPinnedIds: string[] = [],
   updatedAt?: string
 ): Promise<void> {
-  const client = getSupabaseClient(url, anonKey);
+  const client = await getSupabaseClient(url, anonKey);
   if (!client) {
     throw new Error('Некорректный Supabase URL или Anon Key');
   }

@@ -8,6 +8,7 @@ import {
   TAG_EMOJI,
 } from '../types';
 import { normalizeSearchText } from '../utils/mccSearch';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 interface AllMerchantsModalProps {
   isOpen: boolean;
@@ -57,6 +58,7 @@ export function AllMerchantsModal({
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<ModalFilter>('all');
   const [editing, setEditing] = useState<InlineEditState | null>(null);
+  useBodyScrollLock(isOpen);
 
   useEffect(() => {
     if (!isOpen) return;

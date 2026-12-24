@@ -56,6 +56,7 @@ interface CheatsheetTabProps {
   model: string;
   customMerchants: CustomMerchant[];
   onGoToSelection: () => void;
+  onPromoteNextMonthClick: () => void;
   onUpdateCategoryCondition: (
     bankId: string,
     categoryId: string,
@@ -85,6 +86,7 @@ export function CheatsheetTab({
   model,
   customMerchants,
   onGoToSelection,
+  onPromoteNextMonthClick,
   onUpdateCategoryCondition,
   onAddCustomMerchant,
   onUpdateCustomMerchant,
@@ -111,6 +113,7 @@ export function CheatsheetTab({
 
   const [exportingExcel, setExportingExcel] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [promoteBannerDismissed, setPromoteBannerDismissed] = useState(false);
 
   useEffect(() => {
     saveCollapsedTags(collapsedTags);
@@ -282,12 +285,34 @@ export function CheatsheetTab({
     }
   };
 
+  const ownerSelectedCount = useMemo(
+    () =>
+      ownerFilteredBanks.reduce(
+        (sum, bank) => sum + bank.categories.filter((c) => c.selected).length,
+        0
+      ),
+    [ownerFilteredBanks]
+  );
+
+  const ownerTotalCategoriesCount = useMemo(
+    () =>
+      ownerFilteredBanks.reduce((sum, bank) => sum + bank.categories.length, 0),
+    [ownerFilteredBanks]
+  );
+
+  const showPromoteBanner =
+    period === 'current' &&
+    nextMonthSelectedCount > 0 &&
+    new Date().getDate() <= 5 &&
+    !isSearchActive &&
+    !promoteBannerDismissed;
+
   const handleExportExcel = async () => {
-    if (exportingExcel) return;
+    if (exportingExcel || ownerTotalCategoriesCount === 0) return;
     setToolsOpen(false);
     setExportingExcel(true);
     try {
-      const filename = await exportCashbackToExcel(banks, period);
+      const filename = await exportCashbackToExcel(ownerFilteredBanks, period);
       onNotify(`Файл ${filename} скачан`, 'success');
     } catch (err) {
       const msg =
@@ -299,11 +324,11 @@ export function CheatsheetTab({
   };
 
   const handleExportPdf = async () => {
-    if (exportingPdf) return;
+    if (exportingPdf || ownerSelectedCount === 0) return;
     setToolsOpen(false);
     setExportingPdf(true);
     try {
-      const filename = await exportCashbackToPdf(banks, period);
+      const filename = await exportCashbackToPdf(ownerFilteredBanks, period);
       onNotify(`Файл ${filename} скачан`, 'success');
     } catch (err) {
       const msg =
@@ -470,6 +495,35 @@ export function CheatsheetTab({
             >
               Вернуть текущий
             </button>
+          </div>
+        )}
+
+        {/* Напоминание о переносе подготовленного следующего месяца (1–5 число) */}
+        {showPromoteBanner && (
+          <div className="mt-2 flex items-center justify-between gap-2 rounded-[12px] bg-[#007AFF]/10 px-3 py-1.5 text-xs text-[#005BBF] ring-1 ring-[#007AFF]/20 dark:bg-[#0A84FF]/16 dark:text-[#70D7FF] dark:ring-[#0A84FF]/30">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <CalendarClock className="h-3.5 w-3.5 shrink-0 text-[#007AFF] dark:text-[#0A84FF]" />
+              <span className="truncate font-medium">
+                Следующий месяц готов ({nextMonthSelectedCount})
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={onPromoteNextMonthClick}
+                className="rounded-[8px] bg-[#007AFF] px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition hover:bg-[#0066D6] active:scale-95 dark:bg-[#0A84FF] dark:hover:bg-[#409CFF]"
+              >
+                Перенести в текущий
+              </button>
+              <button
+                type="button"
+                onClick={() => setPromoteBannerDismissed(true)}
+                aria-label="Скрыть напоминание"
+                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[#005BBF]/70 transition hover:bg-[#007AFF]/12 dark:text-[#70D7FF]/70 dark:hover:bg-[#0A84FF]/20"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -767,6 +821,8 @@ export function CheatsheetTab({
         exportingExcel={exportingExcel}
         exportingPdf={exportingPdf}
         canCopyText={filteredEntries.length > 0}
+        canExportExcel={ownerTotalCategoriesCount > 0}
+        canExportPdf={ownerSelectedCount > 0}
       />
 
       {/* Список всех магазинов */}

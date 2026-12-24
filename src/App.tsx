@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   ActiveTab,
   AppSettings,
@@ -14,6 +22,10 @@ import {
 } from './types';
 import { createDefaultBanks, createId } from './data/defaultBanks';
 import {
+  PENDING_SYNC_STORAGE_KEY,
+  SYNCED_STORAGE_KEYS,
+  collectBankCategoryIds,
+  collectNextMonthCategoryIds,
   loadBanks,
   loadCustomMerchants,
   loadNextMonthCategories,
@@ -31,7 +43,16 @@ import {
   saveSettings,
   saveThemeMode,
 } from './utils/storage';
-import { formatPercent, normalizeCategoryName } from './utils/overlap';
+import {
+  SyncedAppData,
+  detectChangedScopes,
+  mergeCloudAndLocalState,
+} from './utils/cloudMerge';
+import {
+  formatPercent,
+  isCreditCardOnlyCategoryName,
+  normalizeCategoryName,
+} from './utils/overlap';
 import { autoSelectCategories } from './utils/autoSelect';
 import { RecognizedCategory } from './services/gemini';
 import {
@@ -41,12 +62,15 @@ import {
 } from './services/supabaseSync';
 import { Header } from './components/Header';
 import { BottomTabBar } from './components/BottomTabBar';
-import { SelectionTab } from './components/SelectionTab';
 import { CheatsheetTab } from './components/CheatsheetTab';
 import { SettingsModal } from './components/SettingsModal';
 import { BankFormModal } from './components/BankFormModal';
 import { CategoryFormModal } from './components/CategoryFormModal';
 import { ConfirmModal } from './components/ConfirmModal';
+
+const SelectionTab = lazy(() =>
+  import('./components/SelectionTab').then((m) => ({ default: m.SelectionTab }))
+);
 
 interface ToastState {
   id: number;
@@ -95,10 +119,12 @@ export function App() {
       loadNextMonthCategories(new Set(banks.map((b) => b.id)))
     );
   const [pinnedCategoryIds, setPinnedCategoryIds] = useState<string[]>(() =>
-    loadPinnedCategoryIds()
+    loadPinnedCategoryIds(collectBankCategoryIds(banks))
   );
   const [nextMonthPinnedIds, setNextMonthPinnedIds] = useState<string[]>(() =>
-    loadNextMonthPinnedIds()
+    loadNextMonthPinnedIds(
+      collectNextMonthCategoryIds(nextMonthCategoriesByBank)
+    )
   );
   const [customMerchants, setCustomMerchants] = useState<CustomMerchant[]>(() =>
     loadCustomMerchants()
@@ -172,20 +198,18 @@ export function App() {
   const skipNextPushRef = useRef(false);
   const pendingPushRef = useRef(initialSyncMeta.dirty);
   const localUpdatedAtRef = useRef<string | null>(initialSyncMeta.updatedAt);
+  const baseUpdatedAtRef = useRef<string | null>(initialSyncMeta.baseUpdatedAt);
+  const dirtyScopesRef = useRef<string[]>(initialSyncMeta.dirtyScopes);
   const isPushingRef = useRef(false);
   const pushQueuedRef = useRef(false);
   const pushRevisionRef = useRef(0);
   const debounceTimerRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const storageWarnedRef = useRef(false);
   const prevSupabaseConfigRef = useRef<{ url: string; anonKey: string } | null>(
     null
   );
-  const prevSyncedDataRef = useRef<{
-    banks: Bank[];
-    customMerchants: CustomMerchant[];
-    pinnedCategoryIds: string[];
-    nextMonthCategoriesByBank: CategoriesByBank;
-    nextMonthPinnedIds: string[];
-  }>({
+  const prevSyncedDataRef = useRef<SyncedAppData>({
     banks,
     customMerchants,
     pinnedCategoryIds,
@@ -194,14 +218,27 @@ export function App() {
   });
 
   const setPendingPush = useCallback(
-    (dirty: boolean, updatedAt?: string | null) => {
+    (
+      dirty: boolean,
+      updatedAt?: string | null,
+      baseUpdatedAt?: string | null,
+      dirtyScopes?: string[]
+    ) => {
       pendingPushRef.current = dirty;
       if (updatedAt !== undefined) {
         localUpdatedAtRef.current = updatedAt;
       }
+      if (baseUpdatedAt !== undefined) {
+        baseUpdatedAtRef.current = baseUpdatedAt;
+      }
+      if (dirtyScopes !== undefined) {
+        dirtyScopesRef.current = dirtyScopes;
+      }
       savePendingSyncState({
         dirty,
         updatedAt: localUpdatedAtRef.current,
+        baseUpdatedAt: baseUpdatedAtRef.current,
+        dirtyScopes: dirtyScopesRef.current,
       });
     },
     []
@@ -211,11 +248,65 @@ export function App() {
     (message: string, tone: 'info' | 'warning' | 'success' = 'info') => {
       const id = Date.now();
       setToast({ id, message, tone });
-      setTimeout(() => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      toastTimerRef.current = window.setTimeout(() => {
+        toastTimerRef.current = null;
         setToast((prev) => (prev?.id === id ? null : prev));
       }, 3200);
     },
     []
+  );
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const reportStorageFailure = useCallback(() => {
+    if (storageWarnedRef.current) return;
+    storageWarnedRef.current = true;
+    notify(
+      'Не удалось сохранить данные в память браузера — проверьте свободное место',
+      'warning'
+    );
+  }, [notify]);
+
+  const applySyncedStateFromExternal = useCallback(
+    (nextState: SyncedAppData) => {
+      banksRef.current = nextState.banks;
+      customMerchantsRef.current = nextState.customMerchants;
+      pinnedCategoryIdsRef.current = nextState.pinnedCategoryIds;
+      nextMonthCategoriesRef.current = nextState.nextMonthCategoriesByBank;
+      nextMonthPinnedIdsRef.current = nextState.nextMonthPinnedIds;
+
+      skipNextPushRef.current = true;
+      setBanks(nextState.banks);
+      setCustomMerchants(nextState.customMerchants);
+      setPinnedCategoryIds(nextState.pinnedCategoryIds);
+      setNextMonthCategoriesByBank(nextState.nextMonthCategoriesByBank);
+      setNextMonthPinnedIds(nextState.nextMonthPinnedIds);
+    },
+    []
+  );
+
+  const persistAllSyncedToStorage = useCallback(
+    (data: SyncedAppData) => {
+      const ok =
+        saveBanks(data.banks) &&
+        saveCustomMerchants(data.customMerchants) &&
+        savePinnedCategoryIds(data.pinnedCategoryIds) &&
+        saveNextMonthCategories(data.nextMonthCategoriesByBank) &&
+        saveNextMonthPinnedIds(data.nextMonthPinnedIds);
+      if (!ok) {
+        reportStorageFailure();
+      }
+    },
+    [reportStorageFailure]
   );
 
   const pushToCloud = useCallback(async () => {
@@ -242,27 +333,93 @@ export function App() {
       do {
         pushQueuedRef.current = false;
         const revisionAtStart = pushRevisionRef.current;
+        const scopesAtStart = [...dirtyScopesRef.current];
+        const localAtStart: SyncedAppData = {
+          banks: banksRef.current,
+          customMerchants: customMerchantsRef.current,
+          pinnedCategoryIds: pinnedCategoryIdsRef.current,
+          nextMonthCategoriesByBank: nextMonthCategoriesRef.current,
+          nextMonthPinnedIds: nextMonthPinnedIdsRef.current,
+        };
         const savedAt = new Date().toISOString();
         setSyncStatus('syncing');
         setSyncError('');
+
+        let dataToSave: SyncedAppData = localAtStart;
+        let didMergeWithCloud = false;
+
+        // Сверяем ревизию облака перед перезаписью, чтобы не затереть свежие правки второго устройства
+        const cloud = await fetchCloudBanks(supabaseUrl, supabaseAnonKey);
+        const cloudHasNewerRevision =
+          cloud.exists &&
+          cloud.banks !== null &&
+          cloud.updatedAt !== baseUpdatedAtRef.current;
+
+        if (cloudHasNewerRevision && cloud.banks !== null) {
+          const cloudData: SyncedAppData = {
+            banks: cloud.banks,
+            customMerchants: cloud.presentFields.customMerchants
+              ? cloud.customMerchants
+              : localAtStart.customMerchants,
+            pinnedCategoryIds: cloud.presentFields.pinnedCategoryIds
+              ? cloud.pinnedCategoryIds
+              : localAtStart.pinnedCategoryIds,
+            nextMonthCategoriesByBank: cloud.presentFields
+              .nextMonthCategoriesByBank
+              ? cloud.nextMonthCategoriesByBank
+              : localAtStart.nextMonthCategoriesByBank,
+            nextMonthPinnedIds: cloud.presentFields.nextMonthPinnedIds
+              ? cloud.nextMonthPinnedIds
+              : localAtStart.nextMonthPinnedIds,
+          };
+
+          const latestLocal: SyncedAppData = {
+            banks: banksRef.current,
+            customMerchants: customMerchantsRef.current,
+            pinnedCategoryIds: pinnedCategoryIdsRef.current,
+            nextMonthCategoriesByBank: nextMonthCategoriesRef.current,
+            nextMonthPinnedIds: nextMonthPinnedIdsRef.current,
+          };
+
+          dataToSave = mergeCloudAndLocalState({
+            cloud: cloudData,
+            local: latestLocal,
+            dirtyScopes:
+              pushRevisionRef.current === revisionAtStart
+                ? scopesAtStart
+                : dirtyScopesRef.current,
+            cloudUpdatedAt: cloud.updatedAt,
+            localUpdatedAt: localUpdatedAtRef.current,
+          });
+          didMergeWithCloud = true;
+        }
+
         await saveCloudBanks(
           supabaseUrl,
           supabaseAnonKey,
-          banksRef.current,
-          customMerchantsRef.current,
-          pinnedCategoryIdsRef.current,
-          nextMonthCategoriesRef.current,
-          nextMonthPinnedIdsRef.current,
+          dataToSave.banks,
+          dataToSave.customMerchants,
+          dataToSave.pinnedCategoryIds,
+          dataToSave.nextMonthCategoriesByBank,
+          dataToSave.nextMonthPinnedIds,
           savedAt
         );
+
+        if (didMergeWithCloud) {
+          persistAllSyncedToStorage(dataToSave);
+          applySyncedStateFromExternal(dataToSave);
+          notify('Данные объединены с изменениями из облака', 'info');
+        }
+
         if (
           pushRevisionRef.current === revisionAtStart &&
           !pushQueuedRef.current
         ) {
-          setPendingPush(false, savedAt);
+          setPendingPush(false, savedAt, savedAt, []);
           isInitialPullDoneRef.current = true;
           setSyncStatus('synced');
         } else {
+          setPendingPush(true, localUpdatedAtRef.current, savedAt);
           pushQueuedRef.current = true;
         }
       } while (pushQueuedRef.current);
@@ -276,7 +433,12 @@ export function App() {
     } finally {
       isPushingRef.current = false;
     }
-  }, [setPendingPush]);
+  }, [
+    applySyncedStateFromExternal,
+    notify,
+    persistAllSyncedToStorage,
+    setPendingPush,
+  ]);
 
   const pullFromCloud = useCallback(
     async (seedIfEmpty: boolean) => {
@@ -327,16 +489,60 @@ export function App() {
 
         if (result.exists && result.banks !== null) {
           isInitialPullDoneRef.current = true;
-          if (!result.migrated) {
+          const missingOptionalWithLocalData =
+            (!result.presentFields.customMerchants &&
+              customMerchantsRef.current.length > 0) ||
+            (!result.presentFields.nextMonthCategoriesByBank &&
+              Object.keys(nextMonthCategoriesRef.current).length > 0) ||
+            (!result.presentFields.pinnedCategoryIds &&
+              pinnedCategoryIdsRef.current.length > 0) ||
+            (!result.presentFields.nextMonthPinnedIds &&
+              nextMonthPinnedIdsRef.current.length > 0);
+
+          const nextState: SyncedAppData = {
+            banks: result.banks,
+            customMerchants: result.presentFields.customMerchants
+              ? result.customMerchants
+              : customMerchantsRef.current,
+            pinnedCategoryIds: result.presentFields.pinnedCategoryIds
+              ? result.pinnedCategoryIds
+              : pinnedCategoryIdsRef.current,
+            nextMonthCategoriesByBank: result.presentFields
+              .nextMonthCategoriesByBank
+              ? result.nextMonthCategoriesByBank
+              : nextMonthCategoriesRef.current,
+            nextMonthPinnedIds: result.presentFields.nextMonthPinnedIds
+              ? result.nextMonthPinnedIds
+              : nextMonthPinnedIdsRef.current,
+          };
+
+          persistAllSyncedToStorage(nextState);
+          banksRef.current = nextState.banks;
+          customMerchantsRef.current = nextState.customMerchants;
+          pinnedCategoryIdsRef.current = nextState.pinnedCategoryIds;
+          nextMonthCategoriesRef.current = nextState.nextMonthCategoriesByBank;
+          nextMonthPinnedIdsRef.current = nextState.nextMonthPinnedIds;
+
+          const shouldMigrateBack =
+            result.migrated || missingOptionalWithLocalData;
+          if (!shouldMigrateBack) {
             skipNextPushRef.current = true;
+            setPendingPush(false, result.updatedAt, result.updatedAt, []);
+          } else {
+            setPendingPush(true, new Date().toISOString(), result.updatedAt, [
+              'banksList',
+              'merchants',
+              'pins',
+              'nextPins',
+            ]);
           }
-          setBanks(result.banks);
-          setCustomMerchants(result.customMerchants);
-          setPinnedCategoryIds(result.pinnedCategoryIds);
-          setNextMonthCategoriesByBank(result.nextMonthCategoriesByBank);
-          setNextMonthPinnedIds(result.nextMonthPinnedIds);
-          setPendingPush(false, result.updatedAt);
-          setSyncStatus('synced');
+
+          setBanks(nextState.banks);
+          setCustomMerchants(nextState.customMerchants);
+          setPinnedCategoryIds(nextState.pinnedCategoryIds);
+          setNextMonthCategoriesByBank(nextState.nextMonthCategoriesByBank);
+          setNextMonthPinnedIds(nextState.nextMonthPinnedIds);
+          setSyncStatus(shouldMigrateBack ? 'syncing' : 'synced');
         } else if (!result.exists && seedIfEmpty) {
           const savedAt = new Date().toISOString();
           await saveCloudBanks(
@@ -349,7 +555,7 @@ export function App() {
             nextMonthPinnedIdsRef.current,
             savedAt
           );
-          setPendingPush(false, savedAt);
+          setPendingPush(false, savedAt, savedAt, []);
           isInitialPullDoneRef.current = true;
           setSyncStatus('synced');
         } else if (result.exists && result.banks === null) {
@@ -368,7 +574,7 @@ export function App() {
         setSyncStatus('offline');
       }
     },
-    [pushToCloud, setPendingPush]
+    [persistAllSyncedToStorage, pushToCloud, setPendingPush]
   );
 
   // Локальное сохранение и применение темы оформления (без отправки в Supabase)
@@ -400,8 +606,10 @@ export function App() {
 
   // Сохранение всех локальных настроек (включая ключи/модель Gemini) без лишнего pull
   useEffect(() => {
-    saveSettings(settings);
-  }, [settings]);
+    if (!saveSettings(settings)) {
+      reportStorageFailure();
+    }
+  }, [settings, reportStorageFailure]);
 
   // Первичная и повторная синхронизация только при изменении конфигурации Supabase
   useEffect(() => {
@@ -415,9 +623,13 @@ export function App() {
       anonKey: settings.supabaseAnonKey,
     };
 
-    if (isConfigChanged && debounceTimerRef.current !== null) {
-      window.clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
+    if (isConfigChanged) {
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      // Сбрасываем pending-флаг старого проекта, чтобы не перезаписать новую базу
+      setPendingPush(false, null, null, []);
     }
 
     if (!hasSupabaseConfig(settings.supabaseUrl, settings.supabaseAnonKey)) {
@@ -427,42 +639,70 @@ export function App() {
       return;
     }
 
-    if (pendingPushRef.current) {
+    if (!isConfigChanged && pendingPushRef.current) {
       void pushToCloud();
       return;
     }
 
     isInitialPullDoneRef.current = false;
     void pullFromCloud(true);
-  }, [settings.supabaseUrl, settings.supabaseAnonKey, pullFromCloud, pushToCloud]);
+  }, [
+    settings.supabaseUrl,
+    settings.supabaseAnonKey,
+    pullFromCloud,
+    pushToCloud,
+    setPendingPush,
+  ]);
 
-  // Локальное сохранение + отложенная на 500 мс отправка в Supabase при изменении синхронизируемых данных
+  // Локальное сохранение (только изменённых ключей) + отложенная на 500 мс отправка в Supabase
   useEffect(() => {
     const prev = prevSyncedDataRef.current;
+    const banksChanged = prev.banks !== banks;
+    const merchantsChanged = prev.customMerchants !== customMerchants;
+    const pinsChanged = prev.pinnedCategoryIds !== pinnedCategoryIds;
+    const nextMonthChanged =
+      prev.nextMonthCategoriesByBank !== nextMonthCategoriesByBank;
+    const nextPinsChanged = prev.nextMonthPinnedIds !== nextMonthPinnedIds;
+
     const hasChanged =
-      prev.banks !== banks ||
-      prev.customMerchants !== customMerchants ||
-      prev.pinnedCategoryIds !== pinnedCategoryIds ||
-      prev.nextMonthCategoriesByBank !== nextMonthCategoriesByBank ||
-      prev.nextMonthPinnedIds !== nextMonthPinnedIds;
+      banksChanged ||
+      merchantsChanged ||
+      pinsChanged ||
+      nextMonthChanged ||
+      nextPinsChanged;
 
     if (!hasChanged) {
       return;
     }
 
-    prevSyncedDataRef.current = {
+    const curr: SyncedAppData = {
       banks,
       customMerchants,
       pinnedCategoryIds,
       nextMonthCategoriesByBank,
       nextMonthPinnedIds,
     };
+    const changedScopes = detectChangedScopes(prev, curr);
+    prevSyncedDataRef.current = curr;
 
-    saveBanks(banks);
-    saveCustomMerchants(customMerchants);
-    savePinnedCategoryIds(pinnedCategoryIds);
-    saveNextMonthCategories(nextMonthCategoriesByBank);
-    saveNextMonthPinnedIds(nextMonthPinnedIds);
+    let writeOk = true;
+    if (!skipNextPushRef.current) {
+      if (banksChanged && !saveBanks(banks)) writeOk = false;
+      if (merchantsChanged && !saveCustomMerchants(customMerchants))
+        writeOk = false;
+      if (pinsChanged && !savePinnedCategoryIds(pinnedCategoryIds))
+        writeOk = false;
+      if (
+        nextMonthChanged &&
+        !saveNextMonthCategories(nextMonthCategoriesByBank)
+      )
+        writeOk = false;
+      if (nextPinsChanged && !saveNextMonthPinnedIds(nextMonthPinnedIds))
+        writeOk = false;
+      if (!writeOk) {
+        reportStorageFailure();
+      }
+    }
 
     if (skipNextPushRef.current) {
       skipNextPushRef.current = false;
@@ -476,7 +716,10 @@ export function App() {
     }
 
     pushRevisionRef.current += 1;
-    setPendingPush(true, new Date().toISOString());
+    const mergedScopes = Array.from(
+      new Set([...dirtyScopesRef.current, ...changedScopes])
+    );
+    setPendingPush(true, new Date().toISOString(), undefined, mergedScopes);
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       setSyncStatus('offline');
@@ -503,11 +746,31 @@ export function App() {
     nextMonthCategoriesByBank,
     nextMonthPinnedIds,
     pushToCloud,
+    reportStorageFailure,
     setPendingPush,
   ]);
 
-  // Отслеживание состояния сети и возврата в приложение (PWA / мобильные вкладки)
+  // Отслеживание состояния сети, сворачивания PWA и изменений из других вкладок
   useEffect(() => {
+    const flushPendingPush = () => {
+      if (
+        !hasSupabaseConfig(
+          settingsRef.current.supabaseUrl,
+          settingsRef.current.supabaseAnonKey
+        )
+      ) {
+        return;
+      }
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+        void pushToCloud();
+      } else if (pendingPushRef.current && !isPushingRef.current) {
+        void pushToCloud();
+      }
+    };
+
     const handleOffline = () => {
       if (
         hasSupabaseConfig(
@@ -543,6 +806,10 @@ export function App() {
     };
 
     const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushPendingPush();
+        return;
+      }
       if (document.visibilityState !== 'visible') return;
       if (
         !hasSupabaseConfig(
@@ -561,19 +828,54 @@ export function App() {
       }
     };
 
+    const handleStorageChange = (event: StorageEvent) => {
+      if (!event.key) return;
+      if (event.key === PENDING_SYNC_STORAGE_KEY) {
+        const meta = loadPendingSyncState();
+        pendingPushRef.current = meta.dirty;
+        localUpdatedAtRef.current = meta.updatedAt;
+        baseUpdatedAtRef.current = meta.baseUpdatedAt;
+        dirtyScopesRef.current = meta.dirtyScopes;
+        return;
+      }
+      if (!SYNCED_STORAGE_KEYS.has(event.key)) return;
+      if (isPushingRef.current || debounceTimerRef.current !== null) return;
+
+      const nextBanks = loadBanks();
+      const nextMerchants = loadCustomMerchants();
+      const nextMonth = loadNextMonthCategories(
+        new Set(nextBanks.map((b) => b.id))
+      );
+      const nextPins = loadPinnedCategoryIds(collectBankCategoryIds(nextBanks));
+      const nextMonthPins = loadNextMonthPinnedIds(
+        collectNextMonthCategoryIds(nextMonth)
+      );
+      applySyncedStateFromExternal({
+        banks: nextBanks,
+        customMerchants: nextMerchants,
+        pinnedCategoryIds: nextPins,
+        nextMonthCategoriesByBank: nextMonth,
+        nextMonthPinnedIds: nextMonthPins,
+      });
+    };
+
     window.addEventListener('offline', handleOffline);
     window.addEventListener('online', handleOnline);
+    window.addEventListener('pagehide', flushPendingPush);
+    window.addEventListener('storage', handleStorageChange);
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('online', handleOnline);
+      window.removeEventListener('pagehide', flushPendingPush);
+      window.removeEventListener('storage', handleStorageChange);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       if (debounceTimerRef.current !== null) {
         window.clearTimeout(debounceTimerRef.current);
       }
     };
-  }, [pullFromCloud, pushToCloud]);
+  }, [applySyncedStateFromExternal, pullFromCloud, pushToCloud]);
 
   const handleSyncBadgeClick = () => {
     if (!hasSupabaseConfig(settings.supabaseUrl, settings.supabaseAnonKey)) {
@@ -980,12 +1282,17 @@ export function App() {
     const existingList = targetList ?? [];
     const existingKeys = new Set(
       existingList.map(
-        (c) => `${normalizeCategoryName(c.rawName)}::${c.percent}`
+        (c) =>
+          `${normalizeCategoryName(c.rawName)}::${c.percent}::${
+            isCreditCardOnlyCategoryName(c.rawName) ? 'cc' : 'std'
+          }`
       )
     );
     const additions: CategoryItem[] = [];
     for (const item of recognized) {
-      const key = `${normalizeCategoryName(item.rawName)}::${item.percent}`;
+      const key = `${normalizeCategoryName(item.rawName)}::${item.percent}::${
+        isCreditCardOnlyCategoryName(item.rawName) ? 'cc' : 'std'
+      }`;
       if (existingKeys.has(key)) continue;
       existingKeys.add(key);
       additions.push({
@@ -1083,53 +1390,61 @@ export function App() {
 
       <main className="mx-auto max-w-7xl px-3 pt-3 sm:px-6 md:pt-6">
         {activeTab === 'selection' ? (
-          <SelectionTab
-            banks={selectionBanks}
-            period={selectionPeriod}
-            onPeriodChange={setSelectionPeriod}
-            nextMonthCategoriesCount={nextMonthCategoriesCount}
-            apiKey={settings.geminiApiKey}
-            model={settings.geminiModel}
-            onToggleCategory={handleToggleCategory}
-            onAutoSelectClick={handleAutoSelectClick}
-            onResetSelectionClick={handleResetSelectionClick}
-            onPromoteNextMonthClick={() => setPromoteNextMonthOpen(true)}
-            onAddCategoryClick={(bank) =>
-              setCategoryModalState({
-                open: true,
-                bank,
-                editingCategory: null,
-                period: selectionPeriod,
-              })
+          <Suspense
+            fallback={
+              <div className="rounded-[16px] bg-white p-8 text-center text-sm text-[#8E8E93] shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.04] dark:bg-[#1C1C1E] dark:ring-white/[0.07]">
+                Загрузка раздела...
+              </div>
             }
-            onEditCategoryClick={(bank, category) =>
-              setCategoryModalState({
-                open: true,
-                bank,
-                editingCategory: category,
-                period: selectionPeriod,
-              })
-            }
-            onDeleteCategory={handleRequestDeleteCategory}
-            onAddRecognizedCategories={handleAddRecognizedCategories}
-            onAddBankClick={(defaultOwner = 'Дима') =>
-              setBankModalState({
-                open: true,
-                editingBank: null,
-                defaultOwner,
-              })
-            }
-            onEditBankClick={(bank) =>
-              setBankModalState({
-                open: true,
-                editingBank: bank,
-                defaultOwner: bank.owner,
-              })
-            }
-            onDeleteBankClick={(bank) => setBankToDelete(bank)}
-            onOpenSettings={() => setSettingsOpen(true)}
-            onNotify={notify}
-          />
+          >
+            <SelectionTab
+              banks={selectionBanks}
+              period={selectionPeriod}
+              onPeriodChange={setSelectionPeriod}
+              nextMonthCategoriesCount={nextMonthCategoriesCount}
+              apiKey={settings.geminiApiKey}
+              model={settings.geminiModel}
+              onToggleCategory={handleToggleCategory}
+              onAutoSelectClick={handleAutoSelectClick}
+              onResetSelectionClick={handleResetSelectionClick}
+              onPromoteNextMonthClick={() => setPromoteNextMonthOpen(true)}
+              onAddCategoryClick={(bank) =>
+                setCategoryModalState({
+                  open: true,
+                  bank,
+                  editingCategory: null,
+                  period: selectionPeriod,
+                })
+              }
+              onEditCategoryClick={(bank, category) =>
+                setCategoryModalState({
+                  open: true,
+                  bank,
+                  editingCategory: category,
+                  period: selectionPeriod,
+                })
+              }
+              onDeleteCategory={handleRequestDeleteCategory}
+              onAddRecognizedCategories={handleAddRecognizedCategories}
+              onAddBankClick={(defaultOwner = 'Дима') =>
+                setBankModalState({
+                  open: true,
+                  editingBank: null,
+                  defaultOwner,
+                })
+              }
+              onEditBankClick={(bank) =>
+                setBankModalState({
+                  open: true,
+                  editingBank: bank,
+                  defaultOwner: bank.owner,
+                })
+              }
+              onDeleteBankClick={(bank) => setBankToDelete(bank)}
+              onOpenSettings={() => setSettingsOpen(true)}
+              onNotify={notify}
+            />
+          </Suspense>
         ) : (
           <CheatsheetTab
             banks={cheatsheetBanks}
@@ -1149,6 +1464,7 @@ export function App() {
               setSelectionPeriod(cheatsheetPeriod);
               setActiveTab('selection');
             }}
+            onPromoteNextMonthClick={() => setPromoteNextMonthOpen(true)}
             onUpdateCategoryCondition={handleUpdateCategoryCondition}
             onAddCustomMerchant={handleAddCustomMerchant}
             onUpdateCustomMerchant={handleUpdateCustomMerchant}

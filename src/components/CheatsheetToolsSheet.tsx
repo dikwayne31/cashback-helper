@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { PeriodMode } from '../types';
 import { CheatsheetSortMode } from '../utils/formatChatExport';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 interface CheatsheetToolsSheetProps {
   isOpen: boolean;
@@ -29,6 +30,8 @@ interface CheatsheetToolsSheetProps {
   exportingExcel: boolean;
   exportingPdf: boolean;
   canCopyText: boolean;
+  canExportExcel?: boolean;
+  canExportPdf?: boolean;
 }
 
 export function CheatsheetToolsSheet({
@@ -47,7 +50,10 @@ export function CheatsheetToolsSheet({
   exportingExcel,
   exportingPdf,
   canCopyText,
+  canExportExcel = true,
+  canExportPdf = true,
 }: CheatsheetToolsSheetProps) {
+  useBodyScrollLock(isOpen);
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -210,7 +216,7 @@ export function CheatsheetToolsSheet({
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                disabled={exportingExcel}
+                disabled={exportingExcel || !canExportExcel}
                 onClick={onExportExcel}
                 className="inline-flex h-10 items-center justify-center gap-2 rounded-[12px] bg-white px-3 text-sm font-semibold text-[#248A3D] shadow-2xs ring-1 ring-black/[0.04] transition hover:bg-[#34C759]/10 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#2C2C2E] dark:text-[#30D158] dark:ring-white/[0.08] dark:hover:bg-[#30D158]/15"
               >
@@ -223,7 +229,7 @@ export function CheatsheetToolsSheet({
               </button>
               <button
                 type="button"
-                disabled={exportingPdf}
+                disabled={exportingPdf || !canExportPdf}
                 onClick={onExportPdf}
                 className="inline-flex h-10 items-center justify-center gap-2 rounded-[12px] bg-white px-3 text-sm font-semibold text-[#D70015] shadow-2xs ring-1 ring-black/[0.04] transition hover:bg-[#FF3B30]/10 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#2C2C2E] dark:text-[#FF453A] dark:ring-white/[0.08] dark:hover:bg-[#FF453A]/15"
               >

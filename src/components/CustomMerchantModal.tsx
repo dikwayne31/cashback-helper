@@ -6,6 +6,7 @@ import {
   NormalizedTag,
   TAG_EMOJI,
 } from '../types';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 interface CustomMerchantModalProps {
   isOpen: boolean;
@@ -33,6 +34,7 @@ export function CustomMerchantModal({
   const [tag, setTag] = useState<NormalizedTag>('Супермаркеты');
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
+  useBodyScrollLock(isOpen);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -101,9 +103,9 @@ export function CustomMerchantModal({
           editingMerchant ? 'Редактировать магазин' : 'Добавить свой магазин'
         }
         onClick={(e) => e.stopPropagation()}
-        className="animate-sheet-up w-full overflow-hidden rounded-t-[20px] bg-white shadow-2xl ring-1 ring-black/[0.06] pb-[max(1rem,env(safe-area-inset-bottom))] dark:bg-[#1C1C1E] dark:ring-white/[0.1] sm:max-w-md sm:rounded-[20px] sm:pb-0"
+        className="animate-sheet-up flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-[20px] bg-white shadow-2xl ring-1 ring-black/[0.06] pb-[max(1rem,env(safe-area-inset-bottom))] dark:bg-[#1C1C1E] dark:ring-white/[0.1] sm:max-w-md sm:rounded-[20px] sm:pb-0"
       >
-        <div className="flex items-center justify-between border-b border-black/[0.07] px-4 py-3.5 dark:border-white/[0.09] sm:px-5">
+        <div className="flex shrink-0 items-center justify-between border-b border-black/[0.07] px-4 py-3.5 dark:border-white/[0.09] sm:px-5">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#007AFF]/12 text-[#007AFF] dark:bg-[#0A84FF]/18 dark:text-[#0A84FF]">
               <Store className="h-4 w-4" />
@@ -123,7 +125,7 @@ export function CustomMerchantModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3.5 p-4 sm:p-5">
+        <form onSubmit={handleSubmit} className="flex-1 space-y-3.5 overflow-y-auto p-4 sm:p-5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-medium text-[#6C6C70] dark:text-[#AEAEB2]">

@@ -15,23 +15,34 @@ import {
 import { createDefaultBanks, createId } from '../data/defaultBanks';
 import { parseMaxCashback } from './cashbackLimit';
 
-const BANKS_STORAGE_KEY = 'family-cashback-banks-v1';
-const CUSTOM_MERCHANTS_STORAGE_KEY = 'family-cashback-custom-merchants-v1';
+export const BANKS_STORAGE_KEY = 'family-cashback-banks-v1';
+export const CUSTOM_MERCHANTS_STORAGE_KEY =
+  'family-cashback-custom-merchants-v1';
 const SETTINGS_STORAGE_KEY = 'family-cashback-settings-v1';
-const NEXT_MONTH_CATEGORIES_STORAGE_KEY =
+export const NEXT_MONTH_CATEGORIES_STORAGE_KEY =
   'family-cashback-next-month-categories-v1';
-const PINNED_IDS_STORAGE_KEY = 'family-cashback-pinned-ids-v1';
-const NEXT_MONTH_PINNED_IDS_STORAGE_KEY =
+export const PINNED_IDS_STORAGE_KEY = 'family-cashback-pinned-ids-v1';
+export const NEXT_MONTH_PINNED_IDS_STORAGE_KEY =
   'family-cashback-next-month-pinned-ids-v1';
 const SELECTION_OWNERS_STORAGE_KEY = 'family-cashback-selection-owners-v1';
 const COLLAPSED_TAGS_STORAGE_KEY = 'family-cashback-collapsed-tags-v1';
-const PENDING_SYNC_STORAGE_KEY = 'family-cashback-pending-sync-v1';
+export const PENDING_SYNC_STORAGE_KEY = 'family-cashback-pending-sync-v1';
 export const THEME_STORAGE_KEY = 'family-cashback-theme-v1';
 const CURRENT_SETTINGS_VERSION = 2;
+
+export const SYNCED_STORAGE_KEYS = new Set<string>([
+  BANKS_STORAGE_KEY,
+  CUSTOM_MERCHANTS_STORAGE_KEY,
+  PINNED_IDS_STORAGE_KEY,
+  NEXT_MONTH_CATEGORIES_STORAGE_KEY,
+  NEXT_MONTH_PINNED_IDS_STORAGE_KEY,
+]);
 
 export interface PendingSyncState {
   dirty: boolean;
   updatedAt: string | null;
+  baseUpdatedAt: string | null;
+  dirtyScopes: string[];
 }
 
 const VALID_TAGS = new Set<string>(NORMALIZED_TAGS);
@@ -67,6 +78,23 @@ function normalizeOwner(owner: unknown): Owner {
   return owner === 'Аня' ? 'Аня' : 'Дима';
 }
 
+function parseSanitizedPercent(raw: unknown): number | null {
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) && raw > 0 && raw <= 100
+      ? Math.round(raw * 100) / 100
+      : null;
+  }
+  if (typeof raw === 'string') {
+    const cleaned = raw.replace('%', '').replace(',', '.').trim();
+    if (!cleaned) return null;
+    const num = Number(cleaned);
+    return Number.isFinite(num) && num > 0 && num <= 100
+      ? Math.round(num * 100) / 100
+      : null;
+  }
+  return null;
+}
+
 function sanitizeCategory(raw: unknown): {
   category: CategoryItem | null;
   migrated: boolean;
@@ -76,12 +104,9 @@ function sanitizeCategory(raw: unknown): {
   }
   const item = raw as Record<string, unknown>;
   const rawName = typeof item.rawName === 'string' ? item.rawName.trim() : '';
-  const percent =
-    typeof item.percent === 'number' && Number.isFinite(item.percent)
-      ? item.percent
-      : Number(item.percent);
+  const percent = parseSanitizedPercent(item.percent);
 
-  if (!rawName || !Number.isFinite(percent)) {
+  if (!rawName || percent === null) {
     return { category: null, migrated: false };
   }
 
@@ -94,7 +119,7 @@ function sanitizeCategory(raw: unknown): {
     category: {
       id: typeof item.id === 'string' && item.id ? item.id : createId(),
       rawName,
-      percent: Math.max(0, Math.round(percent * 100) / 100),
+      percent,
       tag: tagResult.tag,
       selected: Boolean(item.selected),
       ...(condition ? { condition } : {}),
@@ -193,11 +218,12 @@ export function loadBanks(): Bank[] {
   }
 }
 
-export function saveBanks(banks: Bank[]): void {
+export function saveBanks(banks: Bank[]): boolean {
   try {
     localStorage.setItem(BANKS_STORAGE_KEY, JSON.stringify(banks));
+    return true;
   } catch {
-    // Игнорируем ошибку квоты или недоступности localStorage
+    return false;
   }
 }
 
@@ -268,14 +294,15 @@ export function loadCustomMerchants(): CustomMerchant[] {
   }
 }
 
-export function saveCustomMerchants(merchants: CustomMerchant[]): void {
+export function saveCustomMerchants(merchants: CustomMerchant[]): boolean {
   try {
     localStorage.setItem(
       CUSTOM_MERCHANTS_STORAGE_KEY,
       JSON.stringify(merchants)
     );
+    return true;
   } catch {
-    // Игнорируем ошибку квоты или недоступности localStorage
+    return false;
   }
 }
 
@@ -324,7 +351,7 @@ export function loadSettings(): AppSettings {
   }
 }
 
-export function saveSettings(settings: AppSettings): void {
+export function saveSettings(settings: AppSettings): boolean {
   try {
     localStorage.setItem(
       SETTINGS_STORAGE_KEY,
@@ -333,8 +360,9 @@ export function saveSettings(settings: AppSettings): void {
         settingsVersion: CURRENT_SETTINGS_VERSION,
       })
     );
+    return true;
   } catch {
-    // Игнорируем ошибку квоты или недоступности localStorage
+    return false;
   }
 }
 
@@ -407,14 +435,42 @@ export function loadNextMonthCategories(
   }
 }
 
-export function saveNextMonthCategories(map: CategoriesByBank): void {
+export function collectBankCategoryIds(banks: Bank[]): Set<string> {
+  const ids = new Set<string>();
+  for (const bank of banks) {
+    for (const cat of bank.categories) {
+      ids.add(cat.id);
+    }
+  }
+  return ids;
+}
+
+export function collectNextMonthCategoryIds(map: CategoriesByBank): Set<string> {
+  const ids = new Set<string>();
+  for (const list of Object.values(map)) {
+    for (const cat of list) {
+      ids.add(cat.id);
+    }
+  }
+  return ids;
+}
+
+export function prunePinnedCategoryIds(
+  ids: string[],
+  validCategoryIds: Set<string>
+): string[] {
+  return sanitizeStringArray(ids).filter((id) => validCategoryIds.has(id));
+}
+
+export function saveNextMonthCategories(map: CategoriesByBank): boolean {
   try {
     localStorage.setItem(
       NEXT_MONTH_CATEGORIES_STORAGE_KEY,
       JSON.stringify(map)
     );
+    return true;
   } catch {
-    // Игнорируем ошибку квоты или недоступности localStorage
+    return false;
   }
 }
 
@@ -429,28 +485,31 @@ function loadStringArrayFromStorage(key: string): string[] {
   }
 }
 
-function saveStringArrayToStorage(key: string, ids: string[]): void {
+function saveStringArrayToStorage(key: string, ids: string[]): boolean {
   try {
     localStorage.setItem(key, JSON.stringify(sanitizeStringArray(ids)));
+    return true;
   } catch {
-    // Игнорируем ошибку квоты или недоступности localStorage
+    return false;
   }
 }
 
-export function loadPinnedCategoryIds(): string[] {
-  return loadStringArrayFromStorage(PINNED_IDS_STORAGE_KEY);
+export function loadPinnedCategoryIds(validCategoryIds?: Set<string>): string[] {
+  const raw = loadStringArrayFromStorage(PINNED_IDS_STORAGE_KEY);
+  return validCategoryIds ? prunePinnedCategoryIds(raw, validCategoryIds) : raw;
 }
 
-export function savePinnedCategoryIds(ids: string[]): void {
-  saveStringArrayToStorage(PINNED_IDS_STORAGE_KEY, ids);
+export function savePinnedCategoryIds(ids: string[]): boolean {
+  return saveStringArrayToStorage(PINNED_IDS_STORAGE_KEY, ids);
 }
 
-export function loadNextMonthPinnedIds(): string[] {
-  return loadStringArrayFromStorage(NEXT_MONTH_PINNED_IDS_STORAGE_KEY);
+export function loadNextMonthPinnedIds(validCategoryIds?: Set<string>): string[] {
+  const raw = loadStringArrayFromStorage(NEXT_MONTH_PINNED_IDS_STORAGE_KEY);
+  return validCategoryIds ? prunePinnedCategoryIds(raw, validCategoryIds) : raw;
 }
 
-export function saveNextMonthPinnedIds(ids: string[]): void {
-  saveStringArrayToStorage(NEXT_MONTH_PINNED_IDS_STORAGE_KEY, ids);
+export function saveNextMonthPinnedIds(ids: string[]): boolean {
+  return saveStringArrayToStorage(NEXT_MONTH_PINNED_IDS_STORAGE_KEY, ids);
 }
 
 export function loadSelectionOwners(): Owner[] {
@@ -472,15 +531,16 @@ export function loadSelectionOwners(): Owner[] {
   }
 }
 
-export function saveSelectionOwners(owners: Owner[]): void {
+export function saveSelectionOwners(owners: Owner[]): boolean {
   try {
     const unique = Array.from(
       new Set(owners.filter((o): o is Owner => o === 'Дима' || o === 'Аня'))
     );
     const toSave = unique.length > 0 ? unique : [...OWNERS];
     localStorage.setItem(SELECTION_OWNERS_STORAGE_KEY, JSON.stringify(toSave));
+    return true;
   } catch {
-    // Игнорируем ошибку квоты или недоступности localStorage
+    return false;
   }
 }
 
@@ -510,14 +570,15 @@ export function loadCollapsedTags(): NormalizedTag[] {
   }
 }
 
-export function saveCollapsedTags(tags: NormalizedTag[]): void {
+export function saveCollapsedTags(tags: NormalizedTag[]): boolean {
   try {
     const unique = Array.from(
       new Set(tags.filter((tag) => VALID_TAGS.has(tag)))
     );
     localStorage.setItem(COLLAPSED_TAGS_STORAGE_KEY, JSON.stringify(unique));
+    return true;
   } catch {
-    // Игнорируем ошибку квоты или недоступности localStorage
+    return false;
   }
 }
 
@@ -533,42 +594,68 @@ export function loadThemeMode(): ThemeMode {
   }
 }
 
-export function saveThemeMode(mode: ThemeMode): void {
+export function saveThemeMode(mode: ThemeMode): boolean {
   try {
     localStorage.setItem(THEME_STORAGE_KEY, mode);
+    return true;
   } catch {
-    // Игнорируем ошибку квоты или недоступности localStorage
+    return false;
   }
 }
 
 export function loadPendingSyncState(): PendingSyncState {
   try {
     const raw = localStorage.getItem(PENDING_SYNC_STORAGE_KEY);
-    if (!raw) return { dirty: false, updatedAt: null };
+    if (!raw) {
+      return {
+        dirty: false,
+        updatedAt: null,
+        baseUpdatedAt: null,
+        dirtyScopes: [],
+      };
+    }
     const parsed = JSON.parse(raw) as Partial<PendingSyncState>;
+    const dirty = Boolean(parsed.dirty);
     const updatedAt =
       typeof parsed.updatedAt === 'string' && parsed.updatedAt.trim()
         ? parsed.updatedAt.trim()
         : null;
+    const baseUpdatedAt =
+      typeof parsed.baseUpdatedAt === 'string' && parsed.baseUpdatedAt.trim()
+        ? parsed.baseUpdatedAt.trim()
+        : dirty
+          ? null
+          : updatedAt;
+    const dirtyScopes = sanitizeStringArray(parsed.dirtyScopes);
     return {
-      dirty: Boolean(parsed.dirty),
+      dirty,
       updatedAt,
+      baseUpdatedAt,
+      dirtyScopes,
     };
   } catch {
-    return { dirty: false, updatedAt: null };
+    return {
+      dirty: false,
+      updatedAt: null,
+      baseUpdatedAt: null,
+      dirtyScopes: [],
+    };
   }
 }
 
-export function savePendingSyncState(state: PendingSyncState): void {
+export function savePendingSyncState(state: PendingSyncState): boolean {
   try {
     localStorage.setItem(
       PENDING_SYNC_STORAGE_KEY,
       JSON.stringify({
         dirty: Boolean(state.dirty),
         updatedAt: state.updatedAt ?? null,
+        baseUpdatedAt: state.baseUpdatedAt ?? null,
+        dirtyScopes: sanitizeStringArray(state.dirtyScopes),
       })
     );
+    return true;
   } catch {
-    // Игнорируем ошибку квоты или недоступности localStorage
+    return false;
   }
 }

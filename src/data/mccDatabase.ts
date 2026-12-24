@@ -220,8 +220,23 @@ export const BUILTIN_MERCHANTS: BuiltinMerchant[] = [
   // Супермаркеты и продукты (23)
   { id: 'pyaterochka', name: 'Пятёрочка', aliases: ['5ka', 'пятёрка'], mccs: ['5411'], tag: 'Супермаркеты' },
   { id: 'magnit', name: 'Магнит', aliases: ['магнит у дома', 'магнит экстра'], mccs: ['5411'], tag: 'Супермаркеты' },
-  { id: 'perekrestok', name: 'Перекрёсток', aliases: ['перекрёсток впрок', 'vprok'], mccs: ['5411'], tag: 'Супермаркеты' },
-  { id: 'diksi', name: 'Дикси', aliases: ['дикси доставка'], mccs: ['5411'], tag: 'Супермаркеты' },
+  { id: 'perekrestok', name: 'Перекрёсток', mccs: ['5411'], tag: 'Супермаркеты' },
+  {
+    id: 'perekrestok-vprok',
+    name: 'Перекрёсток Впрок (Доставка)',
+    aliases: ['перекрёсток доставка', 'впрок', 'vprok'],
+    mccs: ['5411'],
+    tag: 'Супермаркеты',
+    warning: 'Онлайн-доставка: некоторые банки выделяют её в отдельную категорию, отличную от обычного «Перекрёстка».',
+  },
+  { id: 'diksi', name: 'Дикси', mccs: ['5411'], tag: 'Супермаркеты' },
+  {
+    id: 'diksi-dostavka',
+    name: 'Дикси Доставка',
+    mccs: ['5411'],
+    tag: 'Супермаркеты',
+    warning: 'Онлайн-доставка: проверяйте, относится ли категория банка именно к доставке «Дикси».',
+  },
   { id: 'globus', name: 'Глобус', aliases: ['globus'], mccs: ['5411'], tag: 'Супермаркеты' },
   { id: 'azbuka-vkusa', name: 'Азбука Вкуса', aliases: ['азбука', 'ав'], mccs: ['5411'], tag: 'Супермаркеты' },
   { id: 'lenta', name: 'Лента', aliases: ['лента онлайн'], mccs: ['5411'], tag: 'Супермаркеты' },
@@ -407,7 +422,7 @@ export const BUILTIN_MERCHANTS: BuiltinMerchant[] = [
   { id: 'rendez-vous', name: 'Rendez-Vous', aliases: ['рандеву'], mccs: ['5661'], tag: 'Одежда' },
   { id: 'kari', name: 'kari', aliases: ['кари'], mccs: ['5661'], tag: 'Одежда' },
   { id: 'ekonika', name: 'Эконика', mccs: ['5661'], tag: 'Одежда' },
-  { id: 'sneжная', name: 'Снежная Королева', mccs: ['5691'], tag: 'Одежда' },
+  { id: 'snezhnaya', name: 'Снежная Королева', mccs: ['5691'], tag: 'Одежда' },
 
   // Дети (6)
   { id: 'detmir', name: 'Детский мир', aliases: ['дм', 'детмир'], mccs: ['5641', '5945'], tag: 'Дети' },

@@ -5,7 +5,10 @@ import {
   NormalizedTag,
 } from '../types';
 import { compressImageToJpegBase64 } from '../utils/imageCompression';
-import { normalizeCategoryName } from '../utils/overlap';
+import {
+  isCreditCardOnlyCategoryName,
+  normalizeCategoryName,
+} from '../utils/overlap';
 import { migrateLegacyTag } from '../utils/storage';
 import { parseMaxCashback } from '../utils/cashbackLimit';
 
@@ -51,17 +54,32 @@ export interface GeminiMccLookupResult {
   warning?: string;
 }
 
+const MCC_LOOKUP_SCHEMA: Record<string, unknown> = {
+  type: 'OBJECT',
+  properties: {
+    mcc: { type: 'STRING' },
+    mccName: { type: 'STRING' },
+    tag: { type: 'STRING' },
+    warning: { type: 'STRING', nullable: true },
+  },
+  required: ['mcc', 'mccName', 'tag'],
+};
+
 const VALID_TAGS = new Set<string>(NORMALIZED_TAGS);
 
 function parsePercentValue(value: unknown): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return Math.max(0, Math.round(value * 100) / 100);
+  if (typeof value === 'number') {
+    if (Number.isFinite(value) && value > 0 && value <= 100) {
+      return Math.round(value * 100) / 100;
+    }
+    return null;
   }
   if (typeof value === 'string') {
     const cleaned = value.replace('%', '').replace(',', '.').trim();
+    if (!cleaned) return null;
     const num = Number(cleaned);
-    if (Number.isFinite(num)) {
-      return Math.max(0, Math.round(num * 100) / 100);
+    if (Number.isFinite(num) && num > 0 && num <= 100) {
+      return Math.round(num * 100) / 100;
     }
   }
   return null;
@@ -138,7 +156,7 @@ async function callGeminiJson(params: {
   const trimmedModel = model.trim() || DEFAULT_GEMINI_MODEL;
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     trimmedModel
-  )}:generateContent?key=${encodeURIComponent(trimmedKey)}`;
+  )}:generateContent`;
 
   const controller = new AbortController();
   let didTimeout = false;
@@ -163,6 +181,7 @@ async function callGeminiJson(params: {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'x-goog-api-key': trimmedKey,
         },
         signal: controller.signal,
         body: JSON.stringify({
@@ -319,7 +338,9 @@ export async function recognizeCashbackScreenshots(params: {
     const condition =
       typeof obj.condition === 'string' ? obj.condition.trim().slice(0, 120) : '';
     const maxCashback = parseMaxCashback(obj.maxCashback);
-    const dedupeKey = `${normalizeCategoryName(rawName)}::${percent}`;
+    const dedupeKey = `${normalizeCategoryName(rawName)}::${percent}::${
+      isCreditCardOnlyCategoryName(rawName) ? 'cc' : 'std'
+    }`;
 
     const existing = deduped.get(dedupeKey);
     if (!existing) {
@@ -359,7 +380,8 @@ export async function lookupMerchantMccWithGemini(params: {
     throw new Error('Введите название магазина или 4-значный MCC.');
   }
 
-  const prompt = `Определи наиболее вероятный 4-значный MCC-код в российских банках для торговой точки, сервиса или кода: "${trimmedQuery}".
+  const safeQuery = trimmedQuery.slice(0, 100).replace(/[\r\n"]+/g, ' ').trim();
+  const prompt = `Определи наиболее вероятный 4-значный MCC-код в российских банках для торговой точки, сервиса или кода: "${safeQuery}".
 Выбери один наиболее подходящий тег строго из списка: [${NORMALIZED_TAGS.join(', ')}].
 Правила тегов:
 - «Развлечения» — кино, парки, аквапарки, боулинг, концерты, билеты (MCC 7829, 7832, 7922, 7929, 7932–7933, 7996, 7998–7999).
@@ -372,6 +394,7 @@ export async function lookupMerchantMccWithGemini(params: {
     apiKey,
     model,
     emptyResponseMessage: 'Gemini не вернул данные по этому запросу.',
+    responseSchema: MCC_LOOKUP_SCHEMA,
     signal,
     timeoutMs,
   });

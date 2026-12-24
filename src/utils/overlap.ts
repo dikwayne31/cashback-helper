@@ -11,6 +11,10 @@ export function normalizeName(name: string): string {
   return name.trim().toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ');
 }
 
+export function isCreditCardOnlyCategoryName(name: string): boolean {
+  return /\(кредитка\)\s*$/i.test(name.trim());
+}
+
 export function normalizeCategoryName(name: string): string {
   return name
     .trim()
@@ -67,14 +71,39 @@ export function getOverlapInfo(
     owner: Owner;
     bankName: string;
   } | null = null;
-  let isTagSelectedAnywhere = false;
+  let bestSelectedAllOther: {
+    percent: number;
+    owner: Owner;
+    bankName: string;
+  } | null = null;
+  let bestSelectedInCurrent = -Infinity;
 
   for (const bank of banks) {
     for (const cat of bank.categories) {
-      if (!cat.selected || !isSameCategory(cat)) continue;
-      isTagSelectedAnywhere = true;
+      if (!cat.selected) continue;
 
-      if (bank.id === currentBankId) continue;
+      if (
+        category.tag !== 'На всё' &&
+        cat.tag === 'На всё' &&
+        bank.id !== currentBankId
+      ) {
+        if (!bestSelectedAllOther || cat.percent > bestSelectedAllOther.percent) {
+          bestSelectedAllOther = {
+            percent: cat.percent,
+            owner: bank.owner,
+            bankName: bank.name,
+          };
+        }
+      }
+
+      if (!isSameCategory(cat)) continue;
+
+      if (bank.id === currentBankId) {
+        if (cat.percent > bestSelectedInCurrent) {
+          bestSelectedInCurrent = cat.percent;
+        }
+        continue;
+      }
 
       if (!bestSelectedOther || cat.percent > bestSelectedOther.percent) {
         bestSelectedOther = {
@@ -105,39 +134,52 @@ export function getOverlapInfo(
     };
   }
 
-  // Приоритет 2: тег/категория ещё НИГДЕ не выбраны — ищем строго более высокий % в другом банке
-  if (!isTagSelectedAnywhere) {
-    let bestUnselectedOther: {
-      percent: number;
-      owner: Owner;
-      bankName: string;
-    } | null = null;
+  // Перекрытие обычной категории более высокой или равной картой «На всё» из другого банка
+  if (
+    category.tag !== 'На всё' &&
+    bestSelectedAllOther &&
+    bestSelectedAllOther.percent >= category.percent
+  ) {
+    return {
+      type: 'covered',
+      bestPercent: bestSelectedAllOther.percent,
+      sourceOwner: bestSelectedAllOther.owner,
+      sourceBankName: bestSelectedAllOther.bankName,
+    };
+  }
 
-    for (const otherBank of banks) {
-      if (otherBank.id === currentBankId) continue;
+  // Приоритет 2: тег/категория не выбраны в других банках — ищем строго более высокий %
+  const minRequiredPercent = Math.max(category.percent, bestSelectedInCurrent);
+  let bestUnselectedOther: {
+    percent: number;
+    owner: Owner;
+    bankName: string;
+  } | null = null;
 
-      for (const otherCat of otherBank.categories) {
-        if (otherCat.selected || !isSameCategory(otherCat)) continue;
-        if (otherCat.percent <= category.percent) continue;
+  for (const otherBank of banks) {
+    if (otherBank.id === currentBankId) continue;
 
-        if (!bestUnselectedOther || otherCat.percent > bestUnselectedOther.percent) {
-          bestUnselectedOther = {
-            percent: otherCat.percent,
-            owner: otherBank.owner,
-            bankName: otherBank.name,
-          };
-        }
+    for (const otherCat of otherBank.categories) {
+      if (otherCat.selected || !isSameCategory(otherCat)) continue;
+      if (otherCat.percent <= minRequiredPercent) continue;
+
+      if (!bestUnselectedOther || otherCat.percent > bestUnselectedOther.percent) {
+        bestUnselectedOther = {
+          percent: otherCat.percent,
+          owner: otherBank.owner,
+          bankName: otherBank.name,
+        };
       }
     }
+  }
 
-    if (bestUnselectedOther) {
-      return {
-        type: 'better_available',
-        bestPercent: bestUnselectedOther.percent,
-        sourceOwner: bestUnselectedOther.owner,
-        sourceBankName: bestUnselectedOther.bankName,
-      };
-    }
+  if (bestUnselectedOther) {
+    return {
+      type: 'better_available',
+      bestPercent: bestUnselectedOther.percent,
+      sourceOwner: bestUnselectedOther.owner,
+      sourceBankName: bestUnselectedOther.bankName,
+    };
   }
 
   return null;

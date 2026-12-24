@@ -21,6 +21,7 @@ import {
   OWNERS,
   ThemeMode,
 } from '../types';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -69,6 +70,7 @@ export function SettingsModal({
   );
   const [showKey, setShowKey] = useState(false);
   const [showSupabaseKey, setShowSupabaseKey] = useState(false);
+  useBodyScrollLock(isOpen);
 
   useEffect(() => {
     if (!isOpen) return;

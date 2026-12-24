@@ -4,6 +4,7 @@ import {
   MCC_CODES,
 } from '../data/mccDatabase';
 import { Bank, CustomMerchant, NormalizedTag, Owner } from '../types';
+import { normalizeCategoryName } from './overlap';
 
 export interface MccDescription {
   code: string;
@@ -85,7 +86,11 @@ function scoreMatch(queryNorm: string, candidates: string[]): number {
       bestScore = Math.max(bestScore, 80);
     } else if (norm.includes(queryNorm)) {
       bestScore = Math.max(bestScore, 60);
-    } else if (queryNorm.length >= 4 && queryNorm.includes(norm)) {
+    } else if (
+      queryNorm.length >= 4 &&
+      norm.length >= 3 &&
+      ` ${queryNorm} `.includes(` ${norm} `)
+    ) {
       bestScore = Math.max(bestScore, 40);
     }
   }
@@ -103,6 +108,10 @@ export function searchMerchantsAndMcc(
   const digitsOnly = trimmed.replace(/\s+/g, '');
   const isMccQuery = /^\d{4}$/.test(digitsOnly);
   const isPartialDigits = /^\d{2,4}$/.test(digitsOnly);
+
+  if (!isMccQuery && !isPartialDigits && normQuery.length < 2) {
+    return [];
+  }
 
   const customResults: Array<{ score: number; result: MerchantLookupResult }> = [];
   for (const cm of customMerchants) {
@@ -255,15 +264,75 @@ export function searchMerchantsAndMcc(
   return results;
 }
 
+const GENERIC_ALIAS_STOPWORDS = new Set<string>([
+  'еда',
+  'такси',
+  'метро',
+  'фитнес',
+  'заправки',
+  'маркет',
+  'афиша',
+  'аптека',
+  'вита',
+  'апрель',
+  'книги',
+  'спорт',
+  'одежда',
+  'кафе',
+  'цветы',
+  'доставка',
+]);
+
+const SUBBRAND_QUALIFIERS = new Set<string>([
+  'доставка',
+  'впрок',
+  'косметик',
+  'аптека',
+  'маркет',
+  'лавка',
+  'еда',
+  'драйв',
+  'заправки',
+  'путешествия',
+  'афиша',
+  'плюс',
+  'тревел',
+  'travel',
+  'отели',
+  'экспресс',
+  'онлайн',
+  'go',
+]);
+
+function hasSubbrandQualifierDiff(longer: string, shorter: string): boolean {
+  const shorterWords = new Set(shorter.split(' ').filter(Boolean));
+  const longerWords = longer.split(' ').filter(Boolean);
+  for (const word of longerWords) {
+    if (!shorterWords.has(word) && SUBBRAND_QUALIFIERS.has(word)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function isPhraseOrBrandMatch(catNorm: string, token: string): boolean {
   if (catNorm.length < 3 || token.length < 3) return false;
+  if (GENERIC_ALIAS_STOPWORDS.has(token) || GENERIC_ALIAS_STOPWORDS.has(catNorm)) {
+    return false;
+  }
   if (
-    ` ${catNorm} `.includes(` ${token} `) ||
-    ` ${token} `.includes(` ${catNorm} `)
+    catNorm === token ||
+    catNorm.replace(/\s+/g, '') === token.replace(/\s+/g, '')
   ) {
     return true;
   }
-  return catNorm.replace(/\s+/g, '') === token.replace(/\s+/g, '');
+  if (` ${catNorm} `.includes(` ${token} `)) {
+    return !hasSubbrandQualifierDiff(catNorm, token);
+  }
+  if (` ${token} `.includes(` ${catNorm} `)) {
+    return !hasSubbrandQualifierDiff(token, catNorm);
+  }
+  return false;
 }
 
 export function findBestPaymentCards(
@@ -277,8 +346,8 @@ export function findBestPaymentCards(
   const { merchantName = '', aliases = [], tag } = params;
 
   const merchantTokens = [merchantName, ...aliases]
-    .map(normalizeSearchText)
-    .filter((t) => t.length >= 3);
+    .map((value) => normalizeSearchText(normalizeCategoryName(value)))
+    .filter((t) => t.length >= 3 && !GENERIC_ALIAS_STOPWORDS.has(t));
 
   const brandMatches: PaymentCardRecommendation[] = [];
   const tagMatches: PaymentCardRecommendation[] = [];
@@ -289,7 +358,7 @@ export function findBestPaymentCards(
     for (const cat of bank.categories) {
       if (!cat.selected) continue;
 
-      const catNorm = normalizeSearchText(cat.rawName);
+      const catNorm = normalizeSearchText(normalizeCategoryName(cat.rawName));
       const isDirectBrandMatch = merchantTokens.some((token) =>
         isPhraseOrBrandMatch(catNorm, token)
       );

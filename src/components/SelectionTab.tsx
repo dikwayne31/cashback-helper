@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRightLeft,
   CalendarClock,
@@ -11,7 +11,11 @@ import {
 import { Bank, CategoryItem, OWNERS, Owner, PeriodMode } from '../types';
 import { RecognizedCategory } from '../services/gemini';
 import { loadSelectionOwners, saveSelectionOwners } from '../utils/storage';
-import { formatBanksCountRu } from '../utils/overlap';
+import {
+  OverlapInfo,
+  formatBanksCountRu,
+  getOverlapInfo,
+} from '../utils/overlap';
 import { BankCard } from './BankCard';
 
 interface SelectionTabProps {
@@ -96,6 +100,16 @@ export function SelectionTab({
     0
   );
   const totalCategories = banks.reduce((sum, b) => sum + b.categories.length, 0);
+
+  const overlapByCategoryId = useMemo(() => {
+    const map = new Map<string, OverlapInfo | null>();
+    for (const bank of banks) {
+      for (const cat of bank.categories) {
+        map.set(cat.id, getOverlapInfo(banks, bank.id, cat));
+      }
+    }
+    return map;
+  }, [banks]);
 
   return (
     <div className="space-y-6">
@@ -359,7 +373,7 @@ export function SelectionTab({
                   <BankCard
                     key={`${bank.id}-${period}`}
                     bank={bank}
-                    allBanks={banks}
+                    overlapByCategoryId={overlapByCategoryId}
                     period={period}
                     apiKey={apiKey}
                     model={model}

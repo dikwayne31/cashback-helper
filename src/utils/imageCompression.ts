@@ -24,6 +24,51 @@ function loadHtmlImage(file: File): Promise<{
   });
 }
 
+async function canvasToJpegBase64(
+  canvas: HTMLCanvasElement,
+  quality: number,
+  fileName: string
+): Promise<string> {
+  if (typeof canvas.toBlob === 'function') {
+    const blob = await new Promise<Blob | null>((resolve) => {
+      try {
+        canvas.toBlob((result) => resolve(result), 'image/jpeg', quality);
+      } catch {
+        resolve(null);
+      }
+    });
+
+    if (blob) {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === 'string') {
+            resolve(reader.result);
+          } else {
+            reject(new Error(`Не удалось сжать изображение «${fileName}»`));
+          }
+        };
+        reader.onerror = () =>
+          reject(new Error(`Не удалось сжать изображение «${fileName}»`));
+        reader.readAsDataURL(blob);
+      });
+
+      const commaIndex = dataUrl.indexOf(',');
+      if (commaIndex === -1) {
+        throw new Error(`Не удалось сжать изображение «${fileName}»`);
+      }
+      return dataUrl.slice(commaIndex + 1);
+    }
+  }
+
+  const dataUrl = canvas.toDataURL('image/jpeg', quality);
+  const commaIndex = dataUrl.indexOf(',');
+  if (commaIndex === -1) {
+    throw new Error(`Не удалось сжать изображение «${fileName}»`);
+  }
+  return dataUrl.slice(commaIndex + 1);
+}
+
 export async function compressImageToJpegBase64(
   file: File,
   maxDimension = 1200,
@@ -31,6 +76,7 @@ export async function compressImageToJpegBase64(
 ): Promise<CompressedImage> {
   let bitmap: ImageBitmap | null = null;
   let fallback: { image: HTMLImageElement; cleanup: () => void } | null = null;
+  let canvas: HTMLCanvasElement | null = null;
 
   try {
     let sourceWidth = 0;
@@ -65,7 +111,7 @@ export async function compressImageToJpegBase64(
     const targetWidth = Math.max(1, Math.round(sourceWidth * scale));
     const targetHeight = Math.max(1, Math.round(sourceHeight * scale));
 
-    const canvas = document.createElement('canvas');
+    canvas = document.createElement('canvas');
     canvas.width = targetWidth;
     canvas.height = targetHeight;
 
@@ -79,20 +125,16 @@ export async function compressImageToJpegBase64(
     ctx.fillRect(0, 0, targetWidth, targetHeight);
     ctx.drawImage(drawable, 0, 0, targetWidth, targetHeight);
 
-    const dataUrl = canvas.toDataURL('image/jpeg', quality);
-    canvas.width = 0;
-    canvas.height = 0;
-
-    const commaIndex = dataUrl.indexOf(',');
-    if (commaIndex === -1) {
-      throw new Error(`Не удалось сжать изображение «${file.name}»`);
-    }
-
+    const data = await canvasToJpegBase64(canvas, quality, file.name);
     return {
       mimeType: 'image/jpeg',
-      data: dataUrl.slice(commaIndex + 1),
+      data,
     };
   } finally {
+    if (canvas) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
     if (bitmap) {
       bitmap.close();
     }

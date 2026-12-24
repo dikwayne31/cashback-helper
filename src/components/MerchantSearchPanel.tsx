@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useMemo, useState } from 'react';
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BookmarkCheck,
@@ -347,16 +347,26 @@ export function AiMccLookupTrigger({
     data: GeminiMccLookupResult;
     saved: boolean;
   } | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setAiLoading(false);
     setAiError('');
-    if (aiResult && aiResult.query !== query) {
-      setAiResult(null);
-    }
-  }, [query, aiResult]);
+    setAiResult((prev) => (prev && prev.query !== query ? null : prev));
+
+    return () => {
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+    };
+  }, [query]);
 
   const handleAiLookup = async () => {
     if (!query || aiLoading) return;
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
     setAiLoading(true);
     setAiError('');
     try {
@@ -364,16 +374,25 @@ export function AiMccLookupTrigger({
         query,
         apiKey,
         model,
+        signal: controller.signal,
       });
+      if (abortControllerRef.current !== controller) return;
       setAiResult({ query, data, saved: false });
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return;
+      }
+      if (abortControllerRef.current !== controller) return;
       setAiError(
         err instanceof Error
           ? err.message
           : 'Не удалось определить MCC через ИИ'
       );
     } finally {
-      setAiLoading(false);
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+        setAiLoading(false);
+      }
     }
   };
 
