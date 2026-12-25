@@ -43,7 +43,7 @@ function SyncStatusBadge({
         onClick={onClick}
         title="Данные синхронизированы с Supabase (нажмите для обновления)"
         aria-label="Синхронизировано с Supabase"
-        className={`inline-flex items-center gap-1 rounded-full bg-[#34C759]/14 font-medium text-[#248A3D] transition hover:bg-[#34C759]/22 active:scale-95 dark:bg-[#30D158]/16 dark:text-[#30D158] dark:hover:bg-[#30D158]/24 ${
+        className={`inline-flex items-center gap-1 rounded-full bg-[#34C759]/14 font-medium text-[#248A3D] transition-[background-color,color,transform] hover:bg-[#34C759]/22 active:scale-95 dark:bg-[#30D158]/16 dark:text-[#30D158] dark:hover:bg-[#30D158]/24 ${
           compact ? 'px-2 py-1 text-[11px]' : 'gap-1.5 px-2.5 py-1 text-xs'
         }`}
       >
@@ -87,7 +87,7 @@ function SyncStatusBadge({
             : 'Офлайн — используются локальные данные. Нажмите для повтора'
         }
         aria-label="Офлайн — нажмите для повтора"
-        className={`inline-flex items-center gap-1 rounded-full bg-[#FF9500]/15 font-medium text-[#B25E09] transition hover:bg-[#FF9500]/22 active:scale-95 dark:bg-[#FF9F0A]/18 dark:text-[#FF9F0A] dark:hover:bg-[#FF9F0A]/26 ${
+        className={`inline-flex items-center gap-1 rounded-full bg-[#FF9500]/15 font-medium text-[#B25E09] transition-[background-color,color,transform] hover:bg-[#FF9500]/22 active:scale-95 dark:bg-[#FF9F0A]/18 dark:text-[#FF9F0A] dark:hover:bg-[#FF9F0A]/26 ${
           compact ? 'px-2 py-1 text-[11px]' : 'gap-1.5 px-2.5 py-1 text-xs'
         }`}
       >
@@ -107,11 +107,11 @@ function SyncStatusBadge({
       onClick={onClick}
       title="Локальный режим — укажите Supabase URL и Anon Key в Настройках для облачной синхронизации"
       aria-label="Локальный режим"
-      className={`inline-flex items-center gap-1 rounded-full bg-black/[0.06] font-medium text-[#6C6C70] transition hover:bg-black/[0.1] active:scale-95 dark:bg-white/[0.1] dark:text-[#AEAEB2] dark:hover:bg-white/[0.16] ${
+      className={`inline-flex items-center gap-1 rounded-full bg-black/[0.06] font-medium text-[#636366] transition-[background-color,color,transform] hover:bg-black/[0.1] active:scale-95 dark:bg-white/[0.1] dark:text-[#AEAEB2] dark:hover:bg-white/[0.16] ${
         compact ? 'px-2 py-1 text-[11px]' : 'gap-1.5 px-2.5 py-1 text-xs'
       }`}
     >
-      <CloudOff className="h-3.5 w-3.5 shrink-0 text-[#8E8E93]" />
+      <CloudOff className="h-3.5 w-3.5 shrink-0 text-[#636366] dark:text-[#AEAEB2]" />
       {compact ? (
         <span className="hidden min-[390px]:inline">Локально</span>
       ) : (
@@ -148,7 +148,11 @@ export function Header({
       className="ios-glass sticky top-0 z-30 border-b border-black/[0.08] bg-[#F2F2F7]/80 dark:border-white/[0.1] dark:bg-black/78"
       style={{ paddingTop: 'env(safe-area-inset-top)' }}
     >
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 md:px-6 md:py-3">
+      <div
+        className={`mx-auto flex items-center justify-between gap-2 px-3 py-2 sm:px-6 md:py-3 ${
+          activeTab === 'cheatsheet' ? 'max-w-5xl' : 'max-w-7xl'
+        }`}
+      >
         {/* Логотип и название */}
         <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-initial md:gap-2.5">
           <img
@@ -160,14 +164,14 @@ export function Header({
             <h1 className="truncate text-[15px] font-bold tracking-tight text-[#1C1C1E] dark:text-[#F5F5F7] md:text-lg">
               Cashback
             </h1>
-            <p className="hidden text-xs text-[#8E8E93] md:block">
+            <p className="hidden text-xs text-[#636366] dark:text-[#AEAEB2] md:block">
               Умный подбор категорий без пересечений
             </p>
           </div>
         </div>
 
         {/* Мобильные действия (одна компактная строка) */}
-        <div className="flex shrink-0 items-center gap-1.5 md:hidden">
+        <div className="flex shrink-0 items-center gap-2 md:hidden">
           <SyncStatusBadge
             status={syncStatus}
             error={syncError}
@@ -178,7 +182,7 @@ export function Header({
             type="button"
             onClick={onToggleTheme}
             title={themeTooltip}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/[0.06] text-[#1C1C1E] transition hover:bg-black/[0.1] active:scale-95 dark:bg-white/[0.11] dark:text-[#F5F5F7] dark:hover:bg-white/[0.18]"
+            className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-full bg-black/[0.06] text-[#1C1C1E] transition-[background-color,color,transform] hover:bg-black/[0.1] active:scale-95 dark:bg-white/[0.11] dark:text-[#F5F5F7] dark:hover:bg-white/[0.18]"
             aria-label={themeTooltip}
           >
             {resolvedTheme === 'dark' ? (
@@ -189,18 +193,9 @@ export function Header({
           </button>
           <button
             type="button"
-            onClick={onOpenClearMonth}
-            title={clearMonthTooltip}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/[0.06] text-[#1C1C1E] transition hover:bg-black/[0.1] active:scale-95 dark:bg-white/[0.11] dark:text-[#F5F5F7] dark:hover:bg-white/[0.18]"
-            aria-label={clearMonthTooltip}
-          >
-            <RotateCcw className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
             onClick={onOpenSettings}
             title="Настройки"
-            className="relative inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/[0.06] text-[#1C1C1E] transition hover:bg-black/[0.1] active:scale-95 dark:bg-white/[0.11] dark:text-[#F5F5F7] dark:hover:bg-white/[0.18]"
+            className="relative inline-flex h-[34px] w-[34px] items-center justify-center rounded-full bg-black/[0.06] text-[#1C1C1E] transition-[background-color,color,transform] hover:bg-black/[0.1] active:scale-95 dark:bg-white/[0.11] dark:text-[#F5F5F7] dark:hover:bg-white/[0.18]"
             aria-label="Настройки"
           >
             <Settings className="h-4 w-4" />
@@ -218,17 +213,17 @@ export function Header({
           <button
             type="button"
             onClick={() => onTabChange('cheatsheet')}
-            className={`flex items-center justify-center gap-2 rounded-[8px] px-3.5 py-1.5 text-sm font-semibold transition ${
+            className={`flex items-center justify-center gap-2 rounded-[8px] px-3.5 py-1.5 text-sm font-semibold transition-colors ${
               activeTab === 'cheatsheet'
                 ? 'bg-white text-[#1C1C1E] shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:bg-[#3A3A3C] dark:text-white'
-                : 'text-[#6C6C70] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:text-white'
+                : 'text-[#636366] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:text-white'
             }`}
           >
             <CreditCard
               className={`h-4 w-4 shrink-0 ${
                 activeTab === 'cheatsheet'
                   ? 'text-[#007AFF] dark:text-[#0A84FF]'
-                  : 'text-[#8E8E93]'
+                  : 'text-[#636366] dark:text-[#AEAEB2]'
               }`}
             />
             <span>Шпаргалка</span>
@@ -237,17 +232,17 @@ export function Header({
           <button
             type="button"
             onClick={() => onTabChange('selection')}
-            className={`flex items-center justify-center gap-2 rounded-[8px] px-3.5 py-1.5 text-sm font-semibold transition ${
+            className={`flex items-center justify-center gap-2 rounded-[8px] px-3.5 py-1.5 text-sm font-semibold transition-colors ${
               activeTab === 'selection'
                 ? 'bg-white text-[#1C1C1E] shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:bg-[#3A3A3C] dark:text-white'
-                : 'text-[#6C6C70] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:text-white'
+                : 'text-[#636366] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:text-white'
             }`}
           >
             <ListChecks
               className={`h-4 w-4 shrink-0 ${
                 activeTab === 'selection'
                   ? 'text-[#007AFF] dark:text-[#0A84FF]'
-                  : 'text-[#8E8E93]'
+                  : 'text-[#636366] dark:text-[#AEAEB2]'
               }`}
             />
             <span>Выбор</span>
@@ -267,7 +262,7 @@ export function Header({
             onClick={onToggleTheme}
             title={themeTooltip}
             aria-label={themeTooltip}
-            className="inline-flex items-center justify-center rounded-[11px] bg-white p-2 text-[#1C1C1E] shadow-2xs ring-1 ring-black/[0.06] transition hover:bg-black/[0.03] active:scale-95 dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:ring-white/[0.1] dark:hover:bg-[#2C2C2E]"
+            className="inline-flex items-center justify-center rounded-[11px] bg-white p-2 text-[#1C1C1E] shadow-2xs ring-1 ring-black/[0.06] transition-[background-color,color,transform] hover:bg-black/[0.03] active:scale-95 dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:ring-white/[0.1] dark:hover:bg-[#2C2C2E]"
           >
             {resolvedTheme === 'dark' ? (
               <Sun className="h-4 w-4 text-[#FFD60A]" />
@@ -280,7 +275,7 @@ export function Header({
             type="button"
             onClick={onOpenClearMonth}
             title={clearMonthTooltip}
-            className="inline-flex items-center gap-1.5 rounded-[11px] bg-white px-3 py-2 text-sm font-medium text-[#1C1C1E] shadow-2xs ring-1 ring-black/[0.06] transition hover:bg-[#FF3B30]/10 hover:text-[#FF3B30] hover:ring-[#FF3B30]/25 active:scale-[0.98] dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:ring-white/[0.1] dark:hover:bg-[#FF453A]/15 dark:hover:text-[#FF453A] dark:hover:ring-[#FF453A]/30"
+            className="inline-flex items-center gap-1.5 rounded-[11px] bg-white px-3 py-2 text-sm font-medium text-[#1C1C1E] shadow-2xs ring-1 ring-black/[0.06] transition-[background-color,color,box-shadow,transform] hover:bg-[#FF3B30]/10 hover:text-[#FF3B30] hover:ring-[#FF3B30]/25 active:scale-[0.98] dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:ring-white/[0.1] dark:hover:bg-[#FF453A]/15 dark:hover:text-[#FF453A] dark:hover:ring-[#FF453A]/30"
           >
             <RotateCcw className="h-4 w-4" />
             <span className="hidden lg:inline">Очистить месяц</span>
@@ -289,7 +284,7 @@ export function Header({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="relative inline-flex items-center gap-1.5 rounded-[11px] bg-white px-3 py-2 text-sm font-medium text-[#1C1C1E] shadow-2xs ring-1 ring-black/[0.06] transition hover:bg-black/[0.03] active:scale-[0.98] dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:ring-white/[0.1] dark:hover:bg-[#2C2C2E]"
+            className="relative inline-flex items-center gap-1.5 rounded-[11px] bg-white px-3 py-2 text-sm font-medium text-[#1C1C1E] shadow-2xs ring-1 ring-black/[0.06] transition-[background-color,color,transform] hover:bg-black/[0.03] active:scale-[0.98] dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:ring-white/[0.1] dark:hover:bg-[#2C2C2E]"
           >
             <Settings className="h-4 w-4" />
             <span className="hidden lg:inline">Настройки</span>

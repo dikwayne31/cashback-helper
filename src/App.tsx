@@ -1392,7 +1392,7 @@ export function App() {
         {activeTab === 'selection' ? (
           <Suspense
             fallback={
-              <div className="rounded-[16px] bg-white p-8 text-center text-sm text-[#8E8E93] shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.04] dark:bg-[#1C1C1E] dark:ring-white/[0.07]">
+              <div className="rounded-[16px] bg-white p-8 text-center text-sm text-[#636366] shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.04] dark:bg-[#1C1C1E] dark:text-[#AEAEB2] dark:ring-white/[0.07]">
                 Загрузка раздела...
               </div>
             }
@@ -1441,6 +1441,7 @@ export function App() {
                 })
               }
               onDeleteBankClick={(bank) => setBankToDelete(bank)}
+              onOpenClearMonth={() => setClearMonthOpen(true)}
               onOpenSettings={() => setSettingsOpen(true)}
               onNotify={notify}
             />
@@ -1470,6 +1471,7 @@ export function App() {
             onUpdateCustomMerchant={handleUpdateCustomMerchant}
             onDeleteCustomMerchant={handleDeleteCustomMerchant}
             onOpenSettings={() => setSettingsOpen(true)}
+            onOpenClearMonth={() => setClearMonthOpen(true)}
             onNotify={notify}
           />
         )}

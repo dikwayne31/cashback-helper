@@ -69,7 +69,7 @@ export function BankBadgeWithNoteToggle({
           onClick={onToggle}
           aria-expanded={expanded}
           title={expanded ? 'Скрыть заметку банка' : trimmedNote}
-          className={`inline-flex min-w-0 max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition ${
+          className={`inline-flex min-w-0 max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-colors ${
             expanded
               ? 'bg-[#007AFF]/16 text-[#005BBF] dark:bg-[#0A84FF]/26 dark:text-[#70D7FF]'
               : 'bg-[#30B0C7]/12 text-[#0B6E82] hover:bg-[#30B0C7]/20 dark:bg-[#40C8E0]/16 dark:text-[#64D2FF] dark:hover:bg-[#40C8E0]/24'
@@ -224,14 +224,14 @@ export function UnifiedPaymentCards({
   return (
     <div className="mt-2.5 space-y-2.5 rounded-[12px] bg-[#F2F2F7]/90 p-2.5 dark:bg-[#2C2C2E]/65">
       <div className="flex items-center justify-between gap-2 px-0.5">
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#6C6C70] dark:text-[#AEAEB2]">
+        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#636366] dark:text-[#AEAEB2]">
           <CreditCard className="h-3.5 w-3.5 text-[#248A3D] dark:text-[#30D158]" />
           <span>Чем платить</span>
         </span>
       </div>
 
       {!hasAny ? (
-        <p className="px-0.5 text-xs text-[#8E8E93]">
+        <p className="px-0.5 text-xs text-[#636366] dark:text-[#AEAEB2]">
           Нет выбранных категорий под этот магазин или «На всё»{' '}
           {period === 'next' ? 'в следующем месяце' : 'в текущем месяце'}.
         </p>
@@ -253,7 +253,7 @@ export function UnifiedPaymentCards({
             (fallbackBankCount <= 1 ? (
               <div className="space-y-1.5">
                 <div className="flex items-center gap-1.5 px-0.5">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-[#8E8E93]">
+                  <span className="text-xs font-semibold text-[#636366] dark:text-[#AEAEB2]">
                     На всё
                   </span>
                   <span className="h-px flex-1 bg-black/[0.08] dark:bg-white/[0.1]" />
@@ -272,18 +272,18 @@ export function UnifiedPaymentCards({
                   type="button"
                   onClick={() => setFallbackAllExpanded((prev) => !prev)}
                   aria-expanded={fallbackAllExpanded}
-                  className="flex w-full items-center justify-between gap-2 bg-[#F9F9FB] px-3 py-2 text-left transition hover:bg-black/[0.03] dark:bg-[#252528]/80 dark:hover:bg-[#2C2C2E]"
+                  className="flex w-full items-center justify-between gap-2 bg-[#F9F9FB] px-3 py-2 text-left transition-colors hover:bg-black/[0.03] dark:bg-[#252528]/80 dark:hover:bg-[#2C2C2E]"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-1.5">
                     <ChevronDown
-                      className={`h-4 w-4 shrink-0 text-[#8E8E93] transition-transform duration-200 ${
+                      className={`h-4 w-4 shrink-0 text-[#636366] transition-transform duration-200 dark:text-[#AEAEB2] ${
                         fallbackAllExpanded ? '' : '-rotate-90'
                       }`}
                     />
                     <span className="shrink-0 text-xs font-bold text-[#1C1C1E] dark:text-[#F5F5F7]">
                       На всё
                     </span>
-                    <span className="truncate text-[11px] font-medium text-[#8E8E93] tabular-nums">
+                    <span className="truncate text-[11px] font-medium text-[#636366] tabular-nums dark:text-[#AEAEB2]">
                       · {formatBanksCountRu(fallbackBankCount)} · до{' '}
                       {formatPercent(fallbackMaxPercent)}%
                     </span>
@@ -419,7 +419,7 @@ export function AiMccLookupTrigger({
           type="button"
           disabled={aiLoading}
           onClick={handleAiLookup}
-          className="inline-flex items-center gap-1.5 rounded-[11px] bg-[#007AFF] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#0066D6] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#0A84FF] dark:hover:bg-[#409CFF]"
+          className="inline-flex items-center gap-1.5 rounded-[11px] bg-[#007AFF] px-3.5 py-2 text-xs font-semibold text-white transition-[background-color,transform] hover:bg-[#0066D6] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#0A84FF] dark:hover:bg-[#409CFF]"
         >
           {aiLoading ? (
             <>
@@ -467,7 +467,7 @@ export function AiMccLookupTrigger({
               href={getMccCodesUrl([aiResult.data.mcc])}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-[#007AFF] transition hover:opacity-80 dark:text-[#0A84FF]"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-[#007AFF] transition-opacity hover:opacity-80 dark:text-[#0A84FF]"
             >
               <span>mcc-codes.ru</span>
               <ExternalLink className="h-3 w-3 shrink-0" />
@@ -479,12 +479,12 @@ export function AiMccLookupTrigger({
               <span>{TAG_EMOJI[aiResult.data.tag]}</span>
               <span>{aiResult.data.tag}</span>
             </span>
-            <span className="inline-flex items-center rounded-md bg-black/[0.05] px-2 py-0.5 font-mono text-xs font-semibold text-[#1C1C1E] dark:bg-white/[0.09] dark:text-[#F5F5F7]">
+            <span className="inline-flex items-center rounded-md bg-black/[0.05] px-2 py-0.5 text-xs font-semibold text-[#1C1C1E] tabular-nums dark:bg-white/[0.09] dark:text-[#F5F5F7]">
               MCC {aiResult.data.mcc}
             </span>
           </div>
 
-          <p className="mt-1.5 text-xs leading-relaxed text-[#8E8E93]">
+          <p className="mt-1.5 text-xs leading-relaxed text-[#636366] dark:text-[#AEAEB2]">
             {aiResult.data.mccName}
           </p>
 
@@ -493,7 +493,7 @@ export function AiMccLookupTrigger({
               type="button"
               disabled={aiResult.saved}
               onClick={handleSaveAiResult}
-              className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-semibold transition-[background-color,transform] ${
                 aiResult.saved
                   ? 'bg-[#34C759]/14 text-[#248A3D] dark:bg-[#30D158]/16 dark:text-[#30D158]'
                   : 'bg-[#007AFF] text-white hover:bg-[#0066D6] active:scale-[0.98] dark:bg-[#0A84FF] dark:hover:bg-[#409CFF]'
@@ -596,7 +596,7 @@ export function MerchantSearchPanel({
                   role="option"
                   aria-selected={selected}
                   onClick={() => setSelectedId(item.id)}
-                  className={`inline-flex max-w-[220px] shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition active:scale-95 ${
+                  className={`inline-flex max-w-[220px] shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-[background-color,color,transform] active:scale-95 ${
                     selected
                       ? 'bg-[#007AFF] text-white shadow-xs dark:bg-[#0A84FF]'
                       : 'bg-white text-[#1C1C1E] ring-1 ring-black/[0.06] hover:bg-black/[0.03] dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:ring-white/[0.08] dark:hover:bg-[#2C2C2E]'
@@ -618,7 +618,7 @@ export function MerchantSearchPanel({
                 {activeMerchant.name}
               </h3>
               {activeMerchant.matchedAlias && (
-                <p className="mt-0.5 text-[11px] text-[#8E8E93]">
+                <p className="mt-0.5 text-[11px] text-[#636366] dark:text-[#AEAEB2]">
                   Совпало: «{activeMerchant.matchedAlias}»
                 </p>
               )}
@@ -632,7 +632,7 @@ export function MerchantSearchPanel({
                     onClick={() =>
                       onEditCustomMerchant(activeMerchant.customMerchant!)
                     }
-                    className="rounded-md p-1 text-[#8E8E93] transition hover:bg-black/[0.05] hover:text-[#1C1C1E] dark:hover:bg-white/[0.08] dark:hover:text-white"
+                    className="rounded-md p-1 text-[#636366] transition-colors hover:bg-black/[0.05] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:bg-white/[0.08] dark:hover:text-white"
                     title="Редактировать в нашей базе"
                     aria-label={`Редактировать ${activeMerchant.name}`}
                   >
@@ -643,7 +643,7 @@ export function MerchantSearchPanel({
                     onClick={() =>
                       onDeleteCustomMerchant(activeMerchant.customMerchant!)
                     }
-                    className="rounded-md p-1 text-[#8E8E93] transition hover:bg-[#FF3B30]/10 hover:text-[#FF3B30] dark:hover:bg-[#FF453A]/15 dark:hover:text-[#FF453A]"
+                    className="rounded-md p-1 text-[#636366] transition-colors hover:bg-[#FF3B30]/10 hover:text-[#FF3B30] dark:text-[#AEAEB2] dark:hover:bg-[#FF453A]/15 dark:hover:text-[#FF453A]"
                     title="Удалить из нашей базы"
                     aria-label={`Удалить ${activeMerchant.name}`}
                   >
@@ -655,7 +655,7 @@ export function MerchantSearchPanel({
                 href={getMccCodesUrl(activeMerchant.mccs)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-[#007AFF] transition hover:opacity-80 dark:text-[#0A84FF]"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-[#007AFF] transition-opacity hover:opacity-80 dark:text-[#0A84FF]"
               >
                 <span>mcc-codes.ru</span>
                 <ExternalLink className="h-3 w-3 shrink-0" />
@@ -672,7 +672,7 @@ export function MerchantSearchPanel({
             {activeMerchant.mccDescriptions.map((desc) => (
               <span
                 key={desc.code}
-                className="inline-flex items-center whitespace-nowrap rounded-md bg-black/[0.05] px-2 py-0.5 font-mono text-xs font-semibold text-[#1C1C1E] dark:bg-white/[0.09] dark:text-[#F5F5F7]"
+                className="inline-flex items-center whitespace-nowrap rounded-md bg-black/[0.05] px-2 py-0.5 text-xs font-semibold text-[#1C1C1E] tabular-nums dark:bg-white/[0.09] dark:text-[#F5F5F7]"
               >
                 MCC {desc.code}
               </span>
@@ -686,7 +686,7 @@ export function MerchantSearchPanel({
 
           {/* Строка 3: расшифровка MCC */}
           {activeMerchant.mccDescriptions.length > 0 && (
-            <p className="mt-1.5 text-xs leading-snug text-[#8E8E93]">
+            <p className="mt-1.5 text-xs leading-snug text-[#636366] dark:text-[#AEAEB2]">
               {activeMerchant.mccDescriptions.length === 1
                 ? activeMerchant.mccDescriptions[0].name
                 : activeMerchant.mccDescriptions
@@ -730,14 +730,14 @@ export function MerchantSearchPanel({
             href={getMccCodesUrl([digitsOnly])}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-[#007AFF] transition hover:opacity-80 dark:text-[#0A84FF]"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-[#007AFF] transition-opacity hover:opacity-80 dark:text-[#0A84FF]"
           >
             <span>mcc-codes.ru</span>
             <ExternalLink className="h-3 w-3 shrink-0" />
           </a>
         </div>
 
-        <p className="mt-1 text-xs text-[#8E8E93]">
+        <p className="mt-1 text-xs text-[#636366] dark:text-[#AEAEB2]">
           Код MCC {digitsOnly} не найден в локальной базе.
         </p>
 
@@ -756,7 +756,7 @@ export function MerchantSearchPanel({
               <button
                 type="button"
                 onClick={onOpenAddMerchant}
-                className="inline-flex items-center gap-1.5 rounded-[11px] bg-[#767680]/[0.11] px-3 py-2 text-xs font-semibold text-[#1C1C1E] transition hover:bg-[#767680]/[0.18] active:scale-[0.98] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:hover:bg-[#3A3A3C]"
+                className="inline-flex items-center gap-1.5 rounded-[11px] bg-[#767680]/[0.11] px-3 py-2 text-xs font-semibold text-[#1C1C1E] transition-[background-color,transform] hover:bg-[#767680]/[0.18] active:scale-[0.98] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:hover:bg-[#3A3A3C]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Добавить в базу</span>

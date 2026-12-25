@@ -66,6 +66,7 @@ interface CheatsheetTabProps {
   onUpdateCustomMerchant: (merchant: CustomMerchant) => void;
   onDeleteCustomMerchant: (id: string) => void;
   onOpenSettings: () => void;
+  onOpenClearMonth: () => void;
   onNotify: (message: string, tone?: 'info' | 'warning' | 'success') => void;
 }
 
@@ -92,6 +93,7 @@ export function CheatsheetTab({
   onUpdateCustomMerchant,
   onDeleteCustomMerchant,
   onOpenSettings,
+  onOpenClearMonth,
   onNotify,
 }: CheatsheetTabProps) {
   const [search, setSearch] = useState('');
@@ -383,25 +385,25 @@ export function CheatsheetTab({
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-2.5">
+    <div className="mx-auto max-w-5xl space-y-2.5">
       {/* Верхняя панель: ровно 2 компактные строки */}
       <div>
         {/* Строка 1: единый поиск + кнопка настроек/фильтров */}
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8E8E93]" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#636366] dark:text-[#AEAEB2]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Магазин, категория или MCC..."
-              className="h-10 w-full rounded-[12px] bg-[#767680]/[0.12] pl-9 pr-9 text-[15px] font-normal text-[#1C1C1E] placeholder:text-[#8E8E93] outline-hidden transition focus:bg-white focus:ring-2 focus:ring-[#007AFF]/35 dark:bg-[#767680]/[0.24] dark:text-[#F5F5F7] dark:placeholder:text-[#8E8E93] dark:focus:bg-[#1C1C1E] dark:focus:ring-[#0A84FF]/40"
+              className="h-10 w-full rounded-[12px] bg-[#767680]/[0.12] pl-9 pr-9 text-[15px] font-normal text-[#1C1C1E] placeholder:text-[#636366] outline-hidden transition-[background-color,box-shadow] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/35 dark:bg-[#767680]/[0.24] dark:text-[#F5F5F7] dark:placeholder:text-[#98989D] dark:focus:bg-[#1C1C1E] dark:focus:ring-[#0A84FF]/40"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="absolute right-2.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-[#8E8E93]/40 text-white transition hover:bg-[#8E8E93]/60 active:scale-90 dark:bg-[#636366] dark:hover:bg-[#8E8E93]"
+                className="absolute right-2.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-[#8E8E93]/40 text-white transition-[background-color,transform] hover:bg-[#8E8E93]/60 active:scale-90 dark:bg-[#636366] dark:hover:bg-[#8E8E93]"
                 aria-label="Очистить поиск"
               >
                 <X className="h-3 w-3 stroke-[2.5]" />
@@ -414,7 +416,7 @@ export function CheatsheetTab({
             onClick={() => setToolsOpen(true)}
             title="Период, сортировка, магазины и экспорт"
             aria-label="Открыть настройки и действия шпаргалки"
-            className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-white text-[#007AFF] shadow-2xs ring-1 ring-black/[0.04] transition hover:bg-black/[0.03] active:scale-95 dark:bg-[#1C1C1E] dark:text-[#0A84FF] dark:ring-white/[0.08] dark:hover:bg-[#2C2C2E]"
+            className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-white text-[#007AFF] shadow-2xs ring-1 ring-black/[0.04] transition-[background-color,transform] hover:bg-black/[0.03] active:scale-95 dark:bg-[#1C1C1E] dark:text-[#0A84FF] dark:ring-white/[0.08] dark:hover:bg-[#2C2C2E]"
           >
             <SlidersHorizontal className="h-4 w-4" />
             {hasNonDefaultOptions && (
@@ -442,10 +444,10 @@ export function CheatsheetTab({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setOwnerFilter(filter)}
-                  className={`inline-flex h-full items-center justify-center rounded-[8px] px-2 text-xs font-semibold whitespace-nowrap transition ${
+                  className={`inline-flex h-full items-center justify-center rounded-[8px] px-2 text-xs font-semibold whitespace-nowrap transition-colors ${
                     active
                       ? 'bg-white text-[#1C1C1E] shadow-[0_1px_3px_rgba(0,0,0,0.12),0_1px_1px_rgba(0,0,0,0.05)] dark:bg-[#636366]/85 dark:text-white'
-                      : 'text-[#6C6C70] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:text-white'
+                      : 'text-[#636366] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:text-white'
                   }`}
                 >
                   {filter}
@@ -468,7 +470,7 @@ export function CheatsheetTab({
                   ? 'Развернуть все группы'
                   : 'Свернуть все группы'
               }
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-white text-[#6C6C70] shadow-2xs ring-1 ring-black/[0.04] transition hover:bg-black/[0.03] active:scale-95 dark:bg-[#1C1C1E] dark:text-[#AEAEB2] dark:ring-white/[0.08] dark:hover:bg-[#2C2C2E]"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-white text-[#636366] shadow-2xs ring-1 ring-black/[0.04] transition-[background-color,transform] hover:bg-black/[0.03] active:scale-95 dark:bg-[#1C1C1E] dark:text-[#AEAEB2] dark:ring-white/[0.08] dark:hover:bg-[#2C2C2E]"
             >
               {allVisibleCollapsed ? (
                 <ChevronsUpDown className="h-4 w-4" />
@@ -538,7 +540,7 @@ export function CheatsheetTab({
                 <h3 className="text-xs font-bold text-[#1C1C1E] dark:text-[#F5F5F7]">
                   Ваши категории
                 </h3>
-                <span className="text-[11px] font-medium text-[#8E8E93] tabular-nums">
+                <span className="text-[11px] font-medium text-[#636366] tabular-nums dark:text-[#AEAEB2]">
                   · {sortedByPercent.length}
                 </span>
               </div>
@@ -595,7 +597,7 @@ export function CheatsheetTab({
                       <h3 className="text-xs font-bold text-[#1C1C1E] dark:text-[#F5F5F7]">
                         {group.tag}
                       </h3>
-                      <span className="text-[11px] font-medium text-[#8E8E93] tabular-nums">
+                      <span className="text-[11px] font-medium text-[#636366] tabular-nums dark:text-[#AEAEB2]">
                         · {formatBanksCountRu(group.bankCount)} · до{' '}
                         {formatPercent(group.maxPercent)}%
                       </span>
@@ -683,7 +685,7 @@ export function CheatsheetTab({
               ? 'На следующий месяц пока ничего не выбрано'
               : 'На этот месяц пока ничего не выбрано'}
           </h2>
-          <p className="mt-1 text-xs text-[#8E8E93]">
+          <p className="mt-1 text-xs text-[#636366] dark:text-[#AEAEB2]">
             Откройте вкладку «Выбор кэшбэка», загрузите скриншоты или добавьте
             категории и отметьте лучшие.
           </p>
@@ -697,7 +699,7 @@ export function CheatsheetTab({
           </button>
         </div>
       ) : filteredEntries.length === 0 ? (
-        <div className="rounded-[16px] bg-white p-6 text-center text-sm text-[#8E8E93] shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.04] dark:bg-[#1C1C1E] dark:ring-white/[0.07]">
+        <div className="rounded-[16px] bg-white p-6 text-center text-sm text-[#636366] shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.04] dark:bg-[#1C1C1E] dark:text-[#AEAEB2] dark:ring-white/[0.07]">
           У владельца «{ownerFilter}» нет выбранных категорий в этом периоде.
         </div>
       ) : (
@@ -745,7 +747,7 @@ export function CheatsheetTab({
                       type="button"
                       onClick={() => toggleGroupCollapsed(group.tag)}
                       aria-expanded={!isCollapsed}
-                      className={`flex w-full items-center justify-between gap-2 bg-[#F9F9FB] px-3 py-2 text-left transition hover:bg-black/[0.03] dark:bg-[#252528]/80 dark:hover:bg-[#2C2C2E] ${
+                      className={`flex w-full items-center justify-between gap-2 bg-[#F9F9FB] px-3 py-2 text-left transition-colors hover:bg-black/[0.03] dark:bg-[#252528]/80 dark:hover:bg-[#2C2C2E] ${
                         isCollapsed
                           ? ''
                           : 'border-b border-black/[0.07] dark:border-white/[0.08]'
@@ -753,7 +755,7 @@ export function CheatsheetTab({
                     >
                       <div className="flex min-w-0 flex-1 items-center gap-1.5">
                         <ChevronDown
-                          className={`h-4 w-4 shrink-0 text-[#8E8E93] transition-transform ${
+                          className={`h-4 w-4 shrink-0 text-[#636366] transition-transform dark:text-[#AEAEB2] ${
                             isCollapsed ? '-rotate-90' : ''
                           }`}
                         />
@@ -761,7 +763,7 @@ export function CheatsheetTab({
                         <h3 className="truncate text-xs font-bold text-[#1C1C1E] dark:text-[#F5F5F7] sm:text-sm">
                           {group.tag}
                         </h3>
-                        <span className="shrink-0 text-[11px] font-medium text-[#8E8E93] tabular-nums">
+                        <span className="shrink-0 text-[11px] font-medium text-[#636366] tabular-nums dark:text-[#AEAEB2]">
                           · {formatBanksCountRu(group.bankCount)} · до{' '}
                           {formatPercent(group.maxPercent)}%
                         </span>
@@ -815,6 +817,7 @@ export function CheatsheetTab({
         onSortModeChange={setSortMode}
         onOpenAddMerchant={() => openAddMerchantModal('')}
         onOpenAllMerchants={() => setAllMerchantsOpen(true)}
+        onOpenClearMonth={onOpenClearMonth}
         onExportExcel={handleExportExcel}
         onExportPdf={handleExportPdf}
         onCopyForChat={handleCopyForChat}
@@ -928,10 +931,10 @@ function CheatsheetRow({
                 ? `Открепить ${entry.rawName}`
                 : `Закрепить ${entry.rawName}`
             }
-            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition ${
+            className={`-ml-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors ${
               isPinned
                 ? 'bg-[#FF9500]/16 text-[#B25E09] hover:bg-[#FF9500]/25 dark:bg-[#FF9F0A]/20 dark:text-[#FFD60A] dark:hover:bg-[#FF9F0A]/30'
-                : 'text-[#C7C7CC] hover:bg-black/[0.05] hover:text-[#6C6C70] dark:text-[#48484A] dark:hover:bg-white/[0.08] dark:hover:text-[#AEAEB2]'
+                : 'text-[#8E8E93] hover:bg-black/[0.05] hover:text-[#1C1C1E] dark:text-[#7C7C80] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]'
             }`}
           >
             <Pin className="h-3.5 w-3.5" />
@@ -972,7 +975,7 @@ function CheatsheetRow({
               : 'Добавить условие / комментарий'
           }
           aria-label={`Комментарий для ${entry.rawName}`}
-          className="ml-auto inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#8E8E93] transition hover:bg-black/[0.05] hover:text-[#1C1C1E] dark:hover:bg-white/[0.08] dark:hover:text-white"
+          className="-my-1 -mr-1 ml-auto inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#636366] transition-colors hover:bg-black/[0.05] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:bg-white/[0.08] dark:hover:text-white"
         >
           {entry.condition ? (
             <Pencil className="h-3 w-3" />
@@ -1017,7 +1020,7 @@ function CheatsheetRow({
             }}
             placeholder="Условие, например: от 1 000 ₽ или по СБП"
             autoFocus
-            className="min-w-0 flex-1 rounded-[9px] bg-[#767680]/[0.09] px-2.5 py-1 text-xs text-[#1C1C1E] outline-hidden ring-1 ring-[#007AFF]/40 focus:bg-white focus:ring-2 focus:ring-[#007AFF]/35 dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:placeholder:text-[#8E8E93] dark:ring-[#0A84FF]/45"
+            className="min-w-0 flex-1 rounded-[9px] bg-[#767680]/[0.09] px-2.5 py-1 text-xs text-[#1C1C1E] outline-hidden ring-1 ring-[#007AFF]/40 focus:bg-white focus:ring-2 focus:ring-[#007AFF]/35 dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:placeholder:text-[#98989D] dark:ring-[#0A84FF]/45"
           />
           <button
             type="button"

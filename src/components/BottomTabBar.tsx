@@ -24,10 +24,10 @@ export function BottomTabBar({ activeTab, onTabChange }: BottomTabBarProps) {
           type="button"
           onClick={() => onTabChange('cheatsheet')}
           aria-current={activeTab === 'cheatsheet' ? 'page' : undefined}
-          className={`relative z-10 flex h-[42px] flex-col items-center justify-center gap-0.5 rounded-full px-3 text-[11px] leading-none font-semibold transition-colors active:scale-95 ${
+          className={`relative z-10 flex h-[42px] flex-col items-center justify-center gap-0.5 rounded-full px-3 text-[11px] leading-none font-semibold transition-[color,transform] active:scale-95 ${
             activeTab === 'cheatsheet'
               ? 'text-[#007AFF] dark:text-white'
-              : 'text-[#3C3C43]/65 hover:text-[#1C1C1E] dark:text-[#EBEBF5]/62 dark:hover:text-white'
+              : 'text-[#3C3C43]/85 hover:text-[#1C1C1E] dark:text-[#EBEBF5]/82 dark:hover:text-white'
           }`}
         >
           <CreditCard
@@ -44,10 +44,10 @@ export function BottomTabBar({ activeTab, onTabChange }: BottomTabBarProps) {
           type="button"
           onClick={() => onTabChange('selection')}
           aria-current={activeTab === 'selection' ? 'page' : undefined}
-          className={`relative z-10 flex h-[42px] flex-col items-center justify-center gap-0.5 rounded-full px-3 text-[11px] leading-none font-semibold transition-colors active:scale-95 ${
+          className={`relative z-10 flex h-[42px] flex-col items-center justify-center gap-0.5 rounded-full px-3 text-[11px] leading-none font-semibold transition-[color,transform] active:scale-95 ${
             activeTab === 'selection'
               ? 'text-[#007AFF] dark:text-white'
-              : 'text-[#3C3C43]/65 hover:text-[#1C1C1E] dark:text-[#EBEBF5]/62 dark:hover:text-white'
+              : 'text-[#3C3C43]/85 hover:text-[#1C1C1E] dark:text-[#EBEBF5]/82 dark:hover:text-white'
           }`}
         >
           <ListChecks

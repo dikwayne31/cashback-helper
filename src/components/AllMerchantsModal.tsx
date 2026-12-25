@@ -208,7 +208,7 @@ export function AllMerchantsModal({
               <h2 className="truncate text-base font-bold text-[#1C1C1E] dark:text-[#F5F5F7]">
                 Все магазины
               </h2>
-              <p className="text-xs text-[#8E8E93]">
+              <p className="text-xs text-[#636366] dark:text-[#AEAEB2]">
                 Встроенная база: {BUILTIN_MERCHANTS.length} · Мои:{' '}
                 {customMerchants.length}
               </p>
@@ -228,13 +228,13 @@ export function AllMerchantsModal({
         {/* Поиск и фильтр Все / Мои */}
         <div className="space-y-2.5 border-b border-black/[0.07] bg-white px-4 py-3 dark:border-white/[0.09] dark:bg-[#1C1C1E] sm:px-5">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8E8E93]" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#636366] dark:text-[#AEAEB2]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Поиск по названию, MCC или тегу"
-              className="h-10 w-full rounded-[11px] bg-[#767680]/[0.12] pl-9 pr-9 text-[15px] text-[#1C1C1E] placeholder:text-[#8E8E93] outline-hidden transition focus:bg-white focus:ring-2 focus:ring-[#007AFF]/35 dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:focus:bg-[#2C2C2E] dark:focus:ring-[#0A84FF]/40"
+              className="h-10 w-full rounded-[11px] bg-[#767680]/[0.12] pl-9 pr-9 text-[15px] text-[#1C1C1E] placeholder:text-[#636366] outline-hidden transition-[background-color,box-shadow] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/35 dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:placeholder:text-[#98989D] dark:focus:bg-[#2C2C2E] dark:focus:ring-[#0A84FF]/40"
             />
             {search && (
               <button
@@ -440,7 +440,7 @@ export function AllMerchantsModal({
                         {item.mccs.map((code) => (
                           <span
                             key={code}
-                            className="inline-flex items-center whitespace-nowrap rounded-md bg-black/[0.05] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#1C1C1E] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                            className="inline-flex items-center whitespace-nowrap rounded-md bg-black/[0.05] px-1.5 py-0.5 text-[11px] font-semibold text-[#1C1C1E] tabular-nums dark:bg-white/[0.08] dark:text-[#F5F5F7]"
                           >
                             MCC {code}
                           </span>
@@ -448,7 +448,7 @@ export function AllMerchantsModal({
                       </div>
 
                       {item.note && (
-                        <p className="mt-1 text-xs leading-snug text-[#8E8E93]">
+                        <p className="mt-1 text-xs leading-snug text-[#636366] dark:text-[#AEAEB2]">
                           {item.note}
                         </p>
                       )}
@@ -459,7 +459,7 @@ export function AllMerchantsModal({
                         <button
                           type="button"
                           onClick={() => startEdit(item.customMerchant!)}
-                          className="rounded-lg p-1.5 text-[#8E8E93] transition hover:bg-black/[0.05] hover:text-[#1C1C1E] dark:hover:bg-white/[0.08] dark:hover:text-white"
+                          className="rounded-lg p-1.5 text-[#636366] transition-colors hover:bg-black/[0.05] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:bg-white/[0.08] dark:hover:text-white"
                           title="Редактировать"
                           aria-label={`Редактировать ${item.name}`}
                         >
@@ -470,7 +470,7 @@ export function AllMerchantsModal({
                           onClick={() =>
                             onDeleteCustomMerchant(item.customMerchant!)
                           }
-                          className="rounded-lg p-1.5 text-[#8E8E93] transition hover:bg-[#FF3B30]/10 hover:text-[#FF3B30] dark:hover:bg-[#FF453A]/15 dark:hover:text-[#FF453A]"
+                          className="rounded-lg p-1.5 text-[#636366] transition-colors hover:bg-[#FF3B30]/10 hover:text-[#FF3B30] dark:text-[#AEAEB2] dark:hover:bg-[#FF453A]/15 dark:hover:text-[#FF453A]"
                           title="Удалить"
                           aria-label={`Удалить ${item.name}`}
                         >

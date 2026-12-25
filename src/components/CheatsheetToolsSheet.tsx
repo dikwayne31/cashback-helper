@@ -7,6 +7,7 @@ import {
   List,
   Loader2,
   Plus,
+  RotateCcw,
   Tags,
   X,
 } from 'lucide-react';
@@ -24,6 +25,7 @@ interface CheatsheetToolsSheetProps {
   onSortModeChange: (mode: CheatsheetSortMode) => void;
   onOpenAddMerchant: () => void;
   onOpenAllMerchants: () => void;
+  onOpenClearMonth: () => void;
   onExportExcel: () => void;
   onExportPdf: () => void;
   onCopyForChat: () => void;
@@ -44,6 +46,7 @@ export function CheatsheetToolsSheet({
   onSortModeChange,
   onOpenAddMerchant,
   onOpenAllMerchants,
+  onOpenClearMonth,
   onExportExcel,
   onExportPdf,
   onCopyForChat,
@@ -92,7 +95,7 @@ export function CheatsheetToolsSheet({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-black/[0.07] text-[#6C6C70] transition hover:bg-black/[0.12] active:scale-90 dark:bg-white/[0.12] dark:text-[#AEAEB2] dark:hover:bg-white/[0.2]"
+            className="flex h-7 w-7 items-center justify-center rounded-full bg-black/[0.07] text-[#636366] transition-[background-color,transform] hover:bg-black/[0.12] active:scale-90 dark:bg-white/[0.12] dark:text-[#AEAEB2] dark:hover:bg-white/[0.2]"
             aria-label="Закрыть шторку"
           >
             <X className="h-4 w-4 stroke-[2.2]" />
@@ -102,7 +105,7 @@ export function CheatsheetToolsSheet({
         <div className="space-y-4 overflow-y-auto px-4 pt-4 md:px-5">
           {/* 1. Период шпаргалки */}
           <div className="space-y-1.5">
-            <span className="block px-1 text-xs font-semibold uppercase tracking-wide text-[#8E8E93]">
+            <span className="block px-1 text-xs font-semibold text-[#636366] dark:text-[#AEAEB2]">
               Период шпаргалки
             </span>
             <div
@@ -115,10 +118,10 @@ export function CheatsheetToolsSheet({
                 role="tab"
                 aria-selected={period === 'current'}
                 onClick={() => onPeriodChange('current')}
-                className={`inline-flex h-full items-center justify-center rounded-[8px] px-3 text-sm font-semibold transition ${
+                className={`inline-flex h-full items-center justify-center rounded-[8px] px-3 text-sm font-semibold transition-colors ${
                   period === 'current'
                     ? 'bg-white text-[#1C1C1E] shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:bg-[#636366]/85 dark:text-white'
-                    : 'text-[#6C6C70] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:text-white'
+                    : 'text-[#636366] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:text-white'
                 }`}
               >
                 Текущий
@@ -128,10 +131,10 @@ export function CheatsheetToolsSheet({
                 role="tab"
                 aria-selected={period === 'next'}
                 onClick={() => onPeriodChange('next')}
-                className={`inline-flex h-full items-center justify-center gap-1.5 rounded-[8px] px-3 text-sm font-semibold transition ${
+                className={`inline-flex h-full items-center justify-center gap-1.5 rounded-[8px] px-3 text-sm font-semibold transition-colors ${
                   period === 'next'
                     ? 'bg-white text-[#007AFF] shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:bg-[#636366]/85 dark:text-white'
-                    : 'text-[#6C6C70] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:text-white'
+                    : 'text-[#636366] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:text-white'
                 }`}
               >
                 <span>Следующий</span>
@@ -146,17 +149,17 @@ export function CheatsheetToolsSheet({
 
           {/* 2. Сортировка */}
           <div className="space-y-1.5">
-            <span className="block px-1 text-xs font-semibold uppercase tracking-wide text-[#8E8E93]">
+            <span className="block px-1 text-xs font-semibold text-[#636366] dark:text-[#AEAEB2]">
               Сортировка
             </span>
             <div className="grid h-10 grid-cols-2 rounded-[10px] bg-[#767680]/[0.12] p-[3px] dark:bg-[#2C2C2E]">
               <button
                 type="button"
                 onClick={() => onSortModeChange('tags')}
-                className={`inline-flex h-full items-center justify-center gap-1.5 rounded-[8px] px-2 text-sm font-semibold transition ${
+                className={`inline-flex h-full items-center justify-center gap-1.5 rounded-[8px] px-2 text-sm font-semibold transition-colors ${
                   sortMode === 'tags'
                     ? 'bg-white text-[#1C1C1E] shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:bg-[#636366]/85 dark:text-white'
-                    : 'text-[#6C6C70] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:text-white'
+                    : 'text-[#636366] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:text-white'
                 }`}
               >
                 <Tags className="h-4 w-4 shrink-0" />
@@ -165,10 +168,10 @@ export function CheatsheetToolsSheet({
               <button
                 type="button"
                 onClick={() => onSortModeChange('percent')}
-                className={`inline-flex h-full items-center justify-center gap-1.5 rounded-[8px] px-2 text-sm font-semibold transition ${
+                className={`inline-flex h-full items-center justify-center gap-1.5 rounded-[8px] px-2 text-sm font-semibold transition-colors ${
                   sortMode === 'percent'
                     ? 'bg-white text-[#1C1C1E] shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:bg-[#636366]/85 dark:text-white'
-                    : 'text-[#6C6C70] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:text-white'
+                    : 'text-[#636366] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:text-white'
                 }`}
               >
                 <ArrowDownWideNarrow className="h-4 w-4 shrink-0" />
@@ -179,7 +182,7 @@ export function CheatsheetToolsSheet({
 
           {/* 3. База магазинов и MCC */}
           <div className="space-y-1.5">
-            <span className="block px-1 text-xs font-semibold uppercase tracking-wide text-[#8E8E93]">
+            <span className="block px-1 text-xs font-semibold text-[#636366] dark:text-[#AEAEB2]">
               База магазинов и MCC
             </span>
             <div className="grid grid-cols-2 gap-2">
@@ -189,7 +192,7 @@ export function CheatsheetToolsSheet({
                   onClose();
                   onOpenAddMerchant();
                 }}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[12px] bg-white px-2.5 text-sm font-semibold whitespace-nowrap text-[#007AFF] shadow-2xs ring-1 ring-black/[0.04] transition hover:bg-white/80 active:scale-[0.98] dark:bg-[#2C2C2E] dark:text-[#0A84FF] dark:ring-white/[0.08] dark:hover:bg-[#3A3A3C]"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[12px] bg-white px-2.5 text-sm font-semibold whitespace-nowrap text-[#007AFF] shadow-2xs ring-1 ring-black/[0.04] transition-[background-color,transform] hover:bg-white/80 active:scale-[0.98] dark:bg-[#2C2C2E] dark:text-[#0A84FF] dark:ring-white/[0.08] dark:hover:bg-[#3A3A3C]"
               >
                 <Plus className="h-4 w-4 shrink-0" />
                 <span>Свой магазин</span>
@@ -200,9 +203,9 @@ export function CheatsheetToolsSheet({
                   onClose();
                   onOpenAllMerchants();
                 }}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[12px] bg-white px-2.5 text-sm font-medium whitespace-nowrap text-[#1C1C1E] shadow-2xs ring-1 ring-black/[0.04] transition hover:bg-white/80 active:scale-[0.98] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:ring-white/[0.08] dark:hover:bg-[#3A3A3C]"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[12px] bg-white px-2.5 text-sm font-medium whitespace-nowrap text-[#1C1C1E] shadow-2xs ring-1 ring-black/[0.04] transition-[background-color,transform] hover:bg-white/80 active:scale-[0.98] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:ring-white/[0.08] dark:hover:bg-[#3A3A3C]"
               >
-                <List className="h-4 w-4 shrink-0 text-[#8E8E93]" />
+                <List className="h-4 w-4 shrink-0 text-[#636366] dark:text-[#AEAEB2]" />
                 <span>Все магазины</span>
               </button>
             </div>
@@ -210,7 +213,7 @@ export function CheatsheetToolsSheet({
 
           {/* 4. Экспорт шпаргалки */}
           <div className="space-y-2 pb-1">
-            <span className="block px-1 text-xs font-semibold uppercase tracking-wide text-[#8E8E93]">
+            <span className="block px-1 text-xs font-semibold text-[#636366] dark:text-[#AEAEB2]">
               Экспорт шпаргалки
             </span>
             <div className="grid grid-cols-2 gap-2">
@@ -218,7 +221,7 @@ export function CheatsheetToolsSheet({
                 type="button"
                 disabled={exportingExcel || !canExportExcel}
                 onClick={onExportExcel}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-[12px] bg-white px-3 text-sm font-semibold text-[#248A3D] shadow-2xs ring-1 ring-black/[0.04] transition hover:bg-[#34C759]/10 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#2C2C2E] dark:text-[#30D158] dark:ring-white/[0.08] dark:hover:bg-[#30D158]/15"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-[12px] bg-white px-3 text-sm font-semibold text-[#248A3D] shadow-2xs ring-1 ring-black/[0.04] transition-[background-color,transform] hover:bg-[#34C759]/10 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#2C2C2E] dark:text-[#30D158] dark:ring-white/[0.08] dark:hover:bg-[#30D158]/15"
               >
                 {exportingExcel ? (
                   <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
@@ -231,7 +234,7 @@ export function CheatsheetToolsSheet({
                 type="button"
                 disabled={exportingPdf || !canExportPdf}
                 onClick={onExportPdf}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-[12px] bg-white px-3 text-sm font-semibold text-[#D70015] shadow-2xs ring-1 ring-black/[0.04] transition hover:bg-[#FF3B30]/10 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#2C2C2E] dark:text-[#FF453A] dark:ring-white/[0.08] dark:hover:bg-[#FF453A]/15"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-[12px] bg-white px-3 text-sm font-semibold text-[#D70015] shadow-2xs ring-1 ring-black/[0.04] transition-[background-color,transform] hover:bg-[#FF3B30]/10 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#2C2C2E] dark:text-[#FF453A] dark:ring-white/[0.08] dark:hover:bg-[#FF453A]/15"
               >
                 {exportingPdf ? (
                   <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
@@ -245,10 +248,29 @@ export function CheatsheetToolsSheet({
               type="button"
               disabled={!canCopyText}
               onClick={onCopyForChat}
-              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[12px] bg-white px-3 text-sm font-semibold text-[#007AFF] shadow-2xs ring-1 ring-black/[0.04] transition hover:bg-white/80 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#2C2C2E] dark:text-[#0A84FF] dark:ring-white/[0.08] dark:hover:bg-[#3A3A3C]"
+              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[12px] bg-white px-3 text-sm font-semibold text-[#007AFF] shadow-2xs ring-1 ring-black/[0.04] transition-[background-color,transform] hover:bg-white/80 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#2C2C2E] dark:text-[#0A84FF] dark:ring-white/[0.08] dark:hover:bg-[#3A3A3C]"
             >
               <Copy className="h-4 w-4 shrink-0" />
               <span>Скопировать текст</span>
+            </button>
+          </div>
+
+          {/* 5. Очистка месяца (перенесено из мобильной шапки) */}
+          <div className="border-t border-black/[0.07] pt-3 pb-1 dark:border-white/[0.09]">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenClearMonth();
+              }}
+              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[12px] bg-[#FF3B30]/10 px-3 text-sm font-semibold text-[#D70015] transition-[background-color,transform] hover:bg-[#FF3B30]/16 active:scale-[0.98] dark:bg-[#FF453A]/14 dark:text-[#FF453A] dark:hover:bg-[#FF453A]/22"
+            >
+              <RotateCcw className="h-4 w-4 shrink-0" />
+              <span>
+                {period === 'next'
+                  ? 'Очистить следующий месяц'
+                  : 'Очистить текущий месяц'}
+              </span>
             </button>
           </div>
         </div>

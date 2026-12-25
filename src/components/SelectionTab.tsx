@@ -40,6 +40,7 @@ interface SelectionTabProps {
   onAddBankClick: (defaultOwner?: Owner) => void;
   onEditBankClick: (bank: Bank) => void;
   onDeleteBankClick: (bank: Bank) => void;
+  onOpenClearMonth: () => void;
   onOpenSettings: () => void;
   onNotify: (message: string, tone?: 'info' | 'warning' | 'success') => void;
 }
@@ -62,6 +63,7 @@ export function SelectionTab({
   onAddBankClick,
   onEditBankClick,
   onDeleteBankClick,
+  onOpenClearMonth,
   onOpenSettings,
   onNotify,
 }: SelectionTabProps) {
@@ -112,10 +114,11 @@ export function SelectionTab({
   }, [banks]);
 
   return (
-    <div className="space-y-6">
-      {/* Переключатель периода (Текущий месяц / Следующий месяц) */}
+    <div className="space-y-5">
+      {/* Компактная верхняя панель: период, сводка, действия и фильтр владельцев */}
       <div className="space-y-3 rounded-[16px] bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.04] dark:bg-[#1C1C1E] dark:ring-white/[0.07] sm:p-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        {/* Строка 1: период + компактная сводка */}
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div
             className="grid grid-cols-2 rounded-[10px] bg-[#767680]/[0.12] p-[3px] dark:bg-[#2C2C2E] sm:inline-flex"
             role="tablist"
@@ -126,13 +129,13 @@ export function SelectionTab({
               role="tab"
               aria-selected={period === 'current'}
               onClick={() => onPeriodChange('current')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-[8px] px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-[8px] px-3.5 py-1.5 text-xs font-semibold transition-colors sm:text-sm ${
                 period === 'current'
                   ? 'bg-white text-[#1C1C1E] shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:bg-[#636366]/85 dark:text-white'
-                  : 'text-[#6C6C70] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:text-white'
+                  : 'text-[#636366] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:text-white'
               }`}
             >
-              <span>Текущий месяц</span>
+              <span>Текущий</span>
             </button>
 
             <button
@@ -140,14 +143,14 @@ export function SelectionTab({
               role="tab"
               aria-selected={period === 'next'}
               onClick={() => onPeriodChange('next')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-[8px] px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-[8px] px-3.5 py-1.5 text-xs font-semibold transition-colors sm:text-sm ${
                 period === 'next'
                   ? 'bg-white text-[#007AFF] shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:bg-[#636366]/85 dark:text-white'
-                  : 'text-[#6C6C70] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:text-white'
+                  : 'text-[#636366] hover:text-[#1C1C1E] dark:text-[#AEAEB2] dark:hover:text-white'
               }`}
             >
               <CalendarClock className="h-3.5 w-3.5 shrink-0" />
-              <span>Следующий месяц</span>
+              <span>Следующий</span>
               {nextMonthCategoriesCount > 0 && (
                 <span
                   className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
@@ -162,17 +165,46 @@ export function SelectionTab({
             </button>
           </div>
 
-          {period === 'next' && totalCategories > 0 && (
-            <button
-              type="button"
-              onClick={onPromoteNextMonthClick}
-              className="inline-flex items-center justify-center gap-1.5 rounded-[12px] bg-[#248A3D] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#1E7A34] active:scale-[0.98] dark:bg-[#30D158] dark:text-[#052E16] dark:hover:bg-[#3CE065] sm:text-sm"
-            >
-              <ArrowRightLeft className="h-4 w-4 shrink-0" />
-              <span>Сделать текущим месяцем</span>
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#636366] dark:text-[#AEAEB2] sm:text-sm">
+            <span className="whitespace-nowrap">
+              Банков:{' '}
+              <strong className="font-semibold text-[#1C1C1E] tabular-nums dark:text-[#F5F5F7]">
+                {banks.length}
+              </strong>
+            </span>
+            <span
+              className="h-3.5 w-px bg-black/[0.08] dark:bg-white/[0.1]"
+              aria-hidden="true"
+            />
+            <span className="whitespace-nowrap">
+              Категорий:{' '}
+              <strong className="font-semibold text-[#1C1C1E] tabular-nums dark:text-[#F5F5F7]">
+                {totalCategories}
+              </strong>
+            </span>
+            <span
+              className="h-3.5 w-px bg-black/[0.08] dark:bg-white/[0.1]"
+              aria-hidden="true"
+            />
+            <span className="whitespace-nowrap">
+              Выбрано:{' '}
+              <strong className="font-semibold text-[#248A3D] tabular-nums dark:text-[#30D158]">
+                {totalSelected}
+              </strong>
+            </span>
+          </div>
         </div>
+
+        {period === 'next' && totalCategories > 0 && (
+          <button
+            type="button"
+            onClick={onPromoteNextMonthClick}
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-[12px] bg-[#248A3D] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-[background-color,transform] hover:bg-[#1E7A34] active:scale-[0.98] dark:bg-[#30D158] dark:text-[#052E16] dark:hover:bg-[#3CE065] sm:w-auto sm:text-sm"
+          >
+            <ArrowRightLeft className="h-4 w-4 shrink-0" />
+            <span>Сделать текущим месяцем</span>
+          </button>
+        )}
 
         {period === 'next' && (
           <div className="flex items-start gap-2 rounded-[12px] bg-[#007AFF]/10 px-3 py-2 text-xs text-[#005BBF] dark:bg-[#0A84FF]/15 dark:text-[#70D7FF]">
@@ -184,47 +216,14 @@ export function SelectionTab({
             </span>
           </div>
         )}
-      </div>
-
-      {/* Верхняя сводка, действия и фильтр владельцев */}
-      <div className="space-y-3 rounded-[16px] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.04] dark:bg-[#1C1C1E] dark:ring-white/[0.07]">
-        {/* Строка 1: статистика */}
-        <div className="flex items-center justify-between text-sm text-[#6C6C70] dark:text-[#AEAEB2]">
-          <span className="whitespace-nowrap">
-            Банков:{' '}
-            <strong className="font-semibold text-[#1C1C1E] tabular-nums dark:text-[#F5F5F7]">
-              {banks.length}
-            </strong>
-          </span>
-          <span
-            className="h-4 w-px bg-black/[0.08] dark:bg-white/[0.1]"
-            aria-hidden="true"
-          />
-          <span className="whitespace-nowrap">
-            Категорий:{' '}
-            <strong className="font-semibold text-[#1C1C1E] tabular-nums dark:text-[#F5F5F7]">
-              {totalCategories}
-            </strong>
-          </span>
-          <span
-            className="h-4 w-px bg-black/[0.08] dark:bg-white/[0.1]"
-            aria-hidden="true"
-          />
-          <span className="whitespace-nowrap">
-            Выбрано:{' '}
-            <strong className="font-semibold text-[#248A3D] tabular-nums dark:text-[#30D158]">
-              {totalSelected}
-            </strong>
-          </span>
-        </div>
 
         {/* Строка 2: основные действия */}
-        <div className="grid grid-cols-2 gap-2.5 border-t border-black/[0.07] pt-3 dark:border-white/[0.08]">
+        <div className="flex items-center gap-2 border-t border-black/[0.07] pt-3 dark:border-white/[0.08]">
           <button
             type="button"
             disabled={totalCategories === 0}
             onClick={onAutoSelectClick}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-[12px] bg-[#007AFF] px-1.5 text-sm font-semibold whitespace-nowrap text-white transition hover:bg-[#0066D6] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#0A84FF] dark:hover:bg-[#409CFF] sm:px-3"
+            className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-[12px] bg-[#007AFF] px-3 text-sm font-semibold whitespace-nowrap text-white transition-[background-color,transform] hover:bg-[#0066D6] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#0A84FF] dark:hover:bg-[#409CFF]"
           >
             <Wand2 className="h-4 w-4 shrink-0" />
             <span>Автоподбор</span>
@@ -232,40 +231,54 @@ export function SelectionTab({
 
           <button
             type="button"
+            onClick={() => onAddBankClick(defaultAddOwner)}
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[12px] bg-[#767680]/[0.1] px-3 text-sm font-semibold whitespace-nowrap text-[#007AFF] transition-[background-color,transform] hover:bg-[#767680]/[0.16] active:scale-[0.98] dark:bg-[#2C2C2E] dark:text-[#0A84FF] dark:hover:bg-[#3A3A3C]"
+          >
+            <Plus className="h-4 w-4 shrink-0" />
+            <span>Банк</span>
+          </button>
+
+          <button
+            type="button"
             disabled={totalSelected === 0}
             onClick={onResetSelectionClick}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-[12px] bg-[#767680]/[0.1] px-1.5 text-sm font-medium whitespace-nowrap text-[#1C1C1E] transition hover:bg-[#FF3B30]/12 hover:text-[#FF3B30] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:hover:bg-[#FF453A]/16 dark:hover:text-[#FF453A] sm:px-3"
+            title="Сбросить выбор"
+            aria-label="Сбросить выбор"
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[12px] bg-[#767680]/[0.1] px-3 text-sm font-medium whitespace-nowrap text-[#1C1C1E] transition-[background-color,color,transform] hover:bg-[#FF3B30]/12 hover:text-[#FF3B30] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:hover:bg-[#FF453A]/16 dark:hover:text-[#FF453A]"
           >
             <RotateCcw className="h-4 w-4 shrink-0" />
-            <span>Сбросить выбор</span>
+            <span className="hidden sm:inline">Сбросить выбор</span>
           </button>
         </div>
 
-        {/* Строка 3: добавить банк на всю ширину */}
-        <button
-          type="button"
-          onClick={() => onAddBankClick(defaultAddOwner)}
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[12px] bg-[#767680]/[0.1] px-4 text-sm font-semibold whitespace-nowrap text-[#007AFF] transition hover:bg-[#767680]/[0.16] active:scale-[0.99] dark:bg-[#2C2C2E] dark:text-[#0A84FF] dark:hover:bg-[#3A3A3C]"
-        >
-          <Plus className="h-4 w-4 shrink-0" />
-          <span>Добавить банк</span>
-        </button>
-
-        {/* Строка 4: фильтр владельцев (сохраняется только в localStorage) */}
+        {/* Строка 3: фильтр владельцев (строго локальный) + очистка месяца на мобильном */}
         <div className="border-t border-black/[0.07] pt-3 dark:border-white/[0.08]">
-          <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-[#8E8E93]">
-            <Users className="h-3.5 w-3.5 shrink-0" />
-            <span>Показать банки:</span>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-[#636366] dark:text-[#AEAEB2]">
+              <Users className="h-3.5 w-3.5 shrink-0" />
+              <span>Показать банки:</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={onOpenClearMonth}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[#D70015] transition-colors hover:bg-[#FF3B30]/10 dark:text-[#FF453A] dark:hover:bg-[#FF453A]/15 md:hidden"
+            >
+              <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {period === 'next' ? 'Очистить след. месяц' : 'Очистить месяц'}
+              </span>
+            </button>
           </div>
 
           <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
               onClick={() => setVisibleOwners([...OWNERS])}
-              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] px-2 text-xs font-semibold whitespace-nowrap transition active:scale-[0.98] ${
+              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] px-2 text-xs font-semibold whitespace-nowrap transition-[background-color,color,transform] active:scale-[0.98] ${
                 allOwnersVisible
                   ? 'bg-[#34C759]/14 text-[#248A3D] ring-1 ring-[#34C759]/40 hover:bg-[#34C759]/20 dark:bg-[#30D158]/16 dark:text-[#30D158] dark:ring-[#30D158]/40'
-                  : 'bg-[#767680]/[0.09] text-[#6C6C70] hover:bg-[#767680]/[0.15] dark:bg-[#2C2C2E] dark:text-[#AEAEB2] dark:hover:bg-[#3A3A3C]'
+                  : 'bg-[#767680]/[0.09] text-[#636366] hover:bg-[#767680]/[0.15] dark:bg-[#2C2C2E] dark:text-[#AEAEB2] dark:hover:bg-[#3A3A3C]'
               }`}
             >
               Все
@@ -293,12 +306,12 @@ export function SelectionTab({
                         : `Показать банки (${owner})`
                   }
                   onClick={() => toggleOwner(owner)}
-                  className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] px-1.5 text-xs font-semibold whitespace-nowrap transition active:scale-[0.98] sm:px-2 ${
+                  className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] px-1.5 text-xs font-semibold whitespace-nowrap transition-[background-color,color,transform] active:scale-[0.98] sm:px-2 ${
                     active
                       ? isDima
                         ? 'bg-[#007AFF]/12 text-[#007AFF] ring-1 ring-[#007AFF]/35 dark:bg-[#0A84FF]/18 dark:text-[#64D2FF] dark:ring-[#0A84FF]/40'
                         : 'bg-[#FF2D55]/12 text-[#D70039] ring-1 ring-[#FF2D55]/35 dark:bg-[#FF375F]/18 dark:text-[#FF6482] dark:ring-[#FF375F]/40'
-                      : 'bg-[#767680]/[0.09] text-[#6C6C70] hover:bg-[#767680]/[0.15] dark:bg-[#2C2C2E] dark:text-[#AEAEB2] dark:hover:bg-[#3A3A3C]'
+                      : 'bg-[#767680]/[0.09] text-[#636366] hover:bg-[#767680]/[0.15] dark:bg-[#2C2C2E] dark:text-[#AEAEB2] dark:hover:bg-[#3A3A3C]'
                   } ${isOnlyActive ? 'cursor-default' : 'cursor-pointer'}`}
                 >
                   <span
@@ -313,7 +326,7 @@ export function SelectionTab({
                     {active && <Check className="h-2.5 w-2.5 stroke-[3]" />}
                   </span>
                   <span>{owner}</span>
-                  <span className="text-[11px] opacity-70 tabular-nums">
+                  <span className="text-[11px] opacity-75 tabular-nums">
                     ({ownerBanksCount})
                   </span>
                 </button>
@@ -334,36 +347,25 @@ export function SelectionTab({
 
         return (
           <section key={owner} className="space-y-3.5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <span
-                  className={`inline-flex h-7 items-center rounded-full px-3 text-sm font-bold ${
-                    isDima
-                      ? 'bg-[#007AFF]/12 text-[#007AFF] dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]'
-                      : 'bg-[#FF2D55]/12 text-[#D70039] dark:bg-[#FF375F]/20 dark:text-[#FF6482]'
-                  }`}
-                >
-                  {owner}
-                </span>
-                <span className="text-xs font-medium text-[#8E8E93] tabular-nums">
-                  {formatBanksCountRu(ownerBanks.length)} · выбрано{' '}
-                  {ownerSelectedCount}
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => onAddBankClick(owner)}
-                className="inline-flex items-center gap-1 rounded-[10px] px-2.5 py-1 text-xs font-semibold text-[#007AFF] transition hover:bg-[#007AFF]/10 active:scale-95 dark:text-[#0A84FF] dark:hover:bg-[#0A84FF]/15"
+            <div className="flex items-center gap-2.5">
+              <span
+                className={`inline-flex h-7 items-center rounded-full px-3 text-sm font-bold ${
+                  isDima
+                    ? 'bg-[#007AFF]/12 text-[#007AFF] dark:bg-[#0A84FF]/20 dark:text-[#64D2FF]'
+                    : 'bg-[#FF2D55]/12 text-[#D70039] dark:bg-[#FF375F]/20 dark:text-[#FF6482]'
+                }`}
               >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Банк для {owner === 'Дима' ? 'Димы' : 'Ани'}</span>
-              </button>
+                {owner}
+              </span>
+              <span className="text-xs font-medium text-[#636366] tabular-nums dark:text-[#AEAEB2]">
+                {formatBanksCountRu(ownerBanks.length)} · выбрано{' '}
+                {ownerSelectedCount}
+              </span>
             </div>
 
             {ownerBanks.length === 0 ? (
               <div className="rounded-[16px] border border-dashed border-black/15 bg-white/70 p-8 text-center dark:border-white/15 dark:bg-[#1C1C1E]/60">
-                <p className="text-sm text-[#8E8E93]">
+                <p className="text-sm text-[#636366] dark:text-[#AEAEB2]">
                   У {owner === 'Дима' ? 'Димы' : 'Ани'} пока нет банков.
                 </p>
               </div>
