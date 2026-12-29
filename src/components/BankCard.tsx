@@ -1,10 +1,11 @@
-import { DragEvent, memo, useEffect, useMemo, useRef, useState } from 'react';
+import { DragEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
   Check,
   CreditCard,
   ImagePlus,
+  Images,
   Info,
   Loader2,
   Pencil,
@@ -13,19 +14,49 @@ import {
   Trash2,
   Upload,
   X,
+  ZoomIn,
 } from 'lucide-react';
 import { Bank, CategoryItem, PeriodMode, TAG_EMOJI } from '../types';
 import { formatSelectionLimitBadge } from '../utils/cashbackLimit';
 import { OverlapInfo, formatPercent } from '../utils/overlap';
+import { compressImageToJpegBlob } from '../utils/imageCompression';
+import {
+  CloudScreenshotMeta,
+  SavedScreenshotRecord,
+  addPendingCloudDeletes,
+  buildScreenshotRowId,
+  deleteSavedScreenshot,
+  deleteScreenshotsForBank,
+  getScreenshotsForBank,
+  markScreenshotSynced,
+  pruneDeletedSyncedScreenshots,
+  saveRecognizedScreenshots,
+  upsertSyncedScreenshots,
+} from '../utils/screenshotStorage';
+import {
+  deleteCloudScreenshotRowIds,
+  fetchCloudScreenshotsByRowIds,
+  uploadCloudScreenshot,
+} from '../services/screenshotCloudSync';
+import { hasSupabaseConfig } from '../services/supabaseSync';
 import {
   RecognizedCategory,
   recognizeCashbackScreenshots,
 } from '../services/gemini';
+import {
+  ScreenshotViewerModal,
+  ViewerScreenshotItem,
+} from './ScreenshotViewerModal';
 
 interface BankCardProps {
   bank: Bank;
   overlapByCategoryId: Map<string, OverlapInfo | null>;
   period: PeriodMode;
+  screenshotsVersion?: number;
+  supabaseUrl?: string;
+  supabaseAnonKey?: string;
+  cloudScreenshots?: CloudScreenshotMeta[] | null;
+  onScreenshotsMutated?: () => void;
   apiKey: string;
   model: string;
   onToggleCategory: (bankId: string, categoryId: string) => void;
@@ -49,12 +80,26 @@ interface PendingScreenshot {
   previewUrl: string;
 }
 
+interface SavedScreenshotView {
+  id: string;
+  rowId: string;
+  fileName: string;
+  createdAt: number;
+  previewUrl: string;
+  synced: boolean;
+}
+
 const MAX_SCREENSHOTS = 5;
 
 export const BankCard = memo(function BankCard({
   bank,
   overlapByCategoryId,
   period,
+  screenshotsVersion = 0,
+  supabaseUrl = '',
+  supabaseAnonKey = '',
+  cloudScreenshots = null,
+  onScreenshotsMutated,
   apiKey,
   model,
   onToggleCategory,
@@ -78,21 +123,170 @@ export const BankCard = memo(function BankCard({
     prevCatCountRef.current = bank.categories.length;
   }, [bank.categories.length]);
   const [screenshots, setScreenshots] = useState<PendingScreenshot[]>([]);
+  const [savedScreenshots, setSavedScreenshots] = useState<SavedScreenshotView[]>(
+    []
+  );
+  const [isLoadingCloudShots, setIsLoadingCloudShots] = useState(false);
+  const [cloudShotsError, setCloudShotsError] = useState('');
+  const [cloudRetryTick, setCloudRetryTick] = useState(0);
+  const [viewerState, setViewerState] = useState<{
+    mode: 'saved' | 'pending';
+    index: number;
+  } | null>(null);
   const [isRecognizing, setIsRecognizing] = useState(false);
   const [error, setError] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const screenshotsRef = useRef<PendingScreenshot[]>([]);
   screenshotsRef.current = screenshots;
+  const savedUrlsRef = useRef<Map<string, string>>(new Map());
+  const isMountedRef = useRef(true);
+
+  const syncSavedScreenshots = useCallback((records: SavedScreenshotRecord[]) => {
+    const urlMap = savedUrlsRef.current;
+    const nextIds = new Set(records.map((rec) => rec.id));
+
+    for (const [id, url] of urlMap.entries()) {
+      if (!nextIds.has(id)) {
+        URL.revokeObjectURL(url);
+        urlMap.delete(id);
+      }
+    }
+
+    const views: SavedScreenshotView[] = records.map((rec) => {
+      let url = urlMap.get(rec.id);
+      if (!url) {
+        url = URL.createObjectURL(rec.blob);
+        urlMap.set(rec.id, url);
+      }
+      return {
+        id: rec.id,
+        rowId: buildScreenshotRowId(rec),
+        fileName: rec.fileName,
+        createdAt: rec.createdAt,
+        previewUrl: url,
+        synced: rec.synced === true,
+      };
+    });
+
+    setSavedScreenshots(views);
+  }, []);
 
   useEffect(() => {
+    isMountedRef.current = true;
+    const urlMap = savedUrlsRef.current;
     return () => {
+      isMountedRef.current = false;
       abortControllerRef.current?.abort();
       for (const item of screenshotsRef.current) {
         URL.revokeObjectURL(item.previewUrl);
       }
+      for (const url of urlMap.values()) {
+        URL.revokeObjectURL(url);
+      }
+      urlMap.clear();
     };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getScreenshotsForBank(bank.id, period).then((records) => {
+      if (cancelled || !isMountedRef.current) return;
+      syncSavedScreenshots(records);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [bank.id, period, screenshotsVersion, syncSavedScreenshots]);
+
+  // Синхронизация удалений с облаком (локальные ещё не отправленные не затрагиваются)
+  useEffect(() => {
+    if (cloudScreenshots === null) return;
+    let cancelled = false;
+    const validIds = new Set(cloudScreenshots.map((item) => item.id));
+    void pruneDeletedSyncedScreenshots(bank.id, period, validIds).then(
+      (remaining) => {
+        if (cancelled || !isMountedRef.current) return;
+        syncSavedScreenshots(remaining);
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [bank.id, period, cloudScreenshots, syncSavedScreenshots]);
+
+  // Ленивая дозагрузка скриншотов из облака при раскрытии панели «Скриншоты»
+  useEffect(() => {
+    if (!uploadOpen) {
+      setCloudShotsError('');
+      return;
+    }
+    if (
+      !cloudScreenshots ||
+      cloudScreenshots.length === 0 ||
+      !hasSupabaseConfig(supabaseUrl, supabaseAnonKey)
+    ) {
+      return;
+    }
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      return;
+    }
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const localRecords = await getScreenshotsForBank(bank.id, period);
+        if (cancelled || !isMountedRef.current) return;
+
+        const localIds = new Set(localRecords.map((rec) => rec.id));
+        const missingRowIds = cloudScreenshots
+          .filter((meta) => !localIds.has(meta.id))
+          .map((meta) => meta.rowId);
+
+        if (missingRowIds.length === 0) {
+          setCloudShotsError('');
+          return;
+        }
+
+        setIsLoadingCloudShots(true);
+        setCloudShotsError('');
+
+        const downloaded = await fetchCloudScreenshotsByRowIds(
+          supabaseUrl,
+          supabaseAnonKey,
+          missingRowIds
+        );
+        if (cancelled || !isMountedRef.current) return;
+
+        if (downloaded.length > 0) {
+          await upsertSyncedScreenshots(downloaded);
+          const refreshed = await getScreenshotsForBank(bank.id, period);
+          if (cancelled || !isMountedRef.current) return;
+          syncSavedScreenshots(refreshed);
+        }
+      } catch {
+        if (cancelled || !isMountedRef.current) return;
+        setCloudShotsError('Не удалось загрузить скриншоты из облака.');
+      } finally {
+        if (!cancelled && isMountedRef.current) {
+          setIsLoadingCloudShots(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    uploadOpen,
+    bank.id,
+    period,
+    cloudScreenshots,
+    supabaseUrl,
+    supabaseAnonKey,
+    cloudRetryTick,
+    syncSavedScreenshots,
+  ]);
 
   const selectedCount = useMemo(
     () => bank.categories.filter((c) => c.selected).length,
@@ -143,22 +337,79 @@ export const BankCard = memo(function BankCard({
   };
 
   const removeScreenshot = (id: string) => {
-    setScreenshots((prev) => {
-      const target = prev.find((item) => item.id === id);
-      if (target) {
-        URL.revokeObjectURL(target.previewUrl);
-      }
-      return prev.filter((item) => item.id !== id);
-    });
+    const target = screenshotsRef.current.find((item) => item.id === id);
+    if (target) {
+      URL.revokeObjectURL(target.previewUrl);
+    }
+    setScreenshots((prev) => prev.filter((item) => item.id !== id));
   };
 
   const clearScreenshots = () => {
-    setScreenshots((prev) => {
-      for (const item of prev) {
-        URL.revokeObjectURL(item.previewUrl);
+    const current = screenshotsRef.current;
+    for (const item of current) {
+      URL.revokeObjectURL(item.previewUrl);
+    }
+    setScreenshots([]);
+  };
+
+  const isCloudConfigured = hasSupabaseConfig(supabaseUrl, supabaseAnonKey);
+
+  const handleDeleteSavedScreenshot = async (id: string) => {
+    const localShot = savedScreenshots.find((item) => item.id === id);
+    const cloudShot = cloudScreenshots?.find((item) => item.id === id);
+    const rowId = localShot?.rowId ?? cloudShot?.rowId;
+
+    await deleteSavedScreenshot(id);
+    if (!isMountedRef.current) return;
+    const url = savedUrlsRef.current.get(id);
+    if (url) {
+      URL.revokeObjectURL(url);
+      savedUrlsRef.current.delete(id);
+    }
+    setSavedScreenshots((prev) => prev.filter((item) => item.id !== id));
+    onNotify('Скриншот удалён', 'info');
+
+    if (rowId && isCloudConfigured) {
+      try {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          throw new Error('offline');
+        }
+        await deleteCloudScreenshotRowIds(supabaseUrl, supabaseAnonKey, [rowId]);
+      } catch {
+        await addPendingCloudDeletes([rowId]);
       }
-      return [];
-    });
+      onScreenshotsMutated?.();
+    }
+  };
+
+  const handleClearSavedScreenshots = async () => {
+    const rowIds = Array.from(
+      new Set([
+        ...savedScreenshots.map((item) => item.rowId),
+        ...(cloudScreenshots ?? []).map((item) => item.rowId),
+      ])
+    );
+
+    await deleteScreenshotsForBank(bank.id, period);
+    if (!isMountedRef.current) return;
+    for (const url of savedUrlsRef.current.values()) {
+      URL.revokeObjectURL(url);
+    }
+    savedUrlsRef.current.clear();
+    setSavedScreenshots([]);
+    onNotify('Сохранённые скриншоты удалены', 'info');
+
+    if (rowIds.length > 0 && isCloudConfigured) {
+      try {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          throw new Error('offline');
+        }
+        await deleteCloudScreenshotRowIds(supabaseUrl, supabaseAnonKey, rowIds);
+      } catch {
+        await addPendingCloudDeletes(rowIds);
+      }
+      onScreenshotsMutated?.();
+    }
   };
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
@@ -191,6 +442,7 @@ export const BankCard = memo(function BankCard({
 
   const handleRecognize = async () => {
     if (screenshots.length === 0) return;
+    const submittedScreenshots = [...screenshots];
     const targetPeriod = period;
     const controller = new AbortController();
     abortControllerRef.current = controller;
@@ -198,7 +450,7 @@ export const BankCard = memo(function BankCard({
     setError('');
     try {
       const recognized = await recognizeCashbackScreenshots({
-        files: screenshots.map((s) => s.file),
+        files: submittedScreenshots.map((s) => s.file),
         apiKey,
         model,
         hasCreditCard: Boolean(bank.hasCreditCard),
@@ -215,8 +467,82 @@ export const BankCard = memo(function BankCard({
         recognized,
         targetPeriod
       );
-      clearScreenshots();
-      setUploadOpen(false);
+
+      try {
+        const itemsToSave: Array<{ blob: Blob; fileName: string }> = [];
+        for (const shot of submittedScreenshots) {
+          try {
+            const compressedBlob = await compressImageToJpegBlob(
+              shot.file,
+              1400,
+              0.78
+            );
+            itemsToSave.push({
+              blob: compressedBlob,
+              fileName: shot.file.name,
+            });
+          } catch {
+            itemsToSave.push({
+              blob: shot.file,
+              fileName: shot.file.name,
+            });
+          }
+        }
+        const { records: updatedRecords, added, evicted } =
+          await saveRecognizedScreenshots(bank.id, targetPeriod, itemsToSave);
+        if (isMountedRef.current) {
+          syncSavedScreenshots(updatedRecords);
+        }
+
+        // Фоновая отправка в облако без блокировки добавления категорий
+        if (
+          isCloudConfigured &&
+          (typeof navigator === 'undefined' || navigator.onLine) &&
+          (added.length > 0 || evicted.length > 0)
+        ) {
+          void (async () => {
+            try {
+              for (const rec of added) {
+                await uploadCloudScreenshot(supabaseUrl, supabaseAnonKey, rec);
+                await markScreenshotSynced(rec.id);
+              }
+              if (evicted.length > 0) {
+                const evictedRowIds = evicted.map((rec) =>
+                  buildScreenshotRowId(rec)
+                );
+                try {
+                  await deleteCloudScreenshotRowIds(
+                    supabaseUrl,
+                    supabaseAnonKey,
+                    evictedRowIds
+                  );
+                } catch {
+                  await addPendingCloudDeletes(evictedRowIds);
+                }
+              }
+              if (isMountedRef.current) {
+                const refreshed = await getScreenshotsForBank(
+                  bank.id,
+                  targetPeriod
+                );
+                if (isMountedRef.current) {
+                  syncSavedScreenshots(refreshed);
+                }
+              }
+              onScreenshotsMutated?.();
+            } catch {
+              // Остаются с synced: false и отправятся при следующей синхронизации
+            }
+          })();
+        }
+      } catch {
+        // Не ломаем добавление категорий при ошибке локального хранилища
+      }
+
+      if (isMountedRef.current) {
+        clearScreenshots();
+        setUploadOpen(false);
+      }
       onNotify(
         addedCount > 0
           ? `${bank.name}: добавлено категорий — ${addedCount}`
@@ -238,6 +564,50 @@ export const BankCard = memo(function BankCard({
       setIsRecognizing(false);
     }
   };
+
+  const effectiveSavedCount = useMemo(() => {
+    const cloudIds = new Set((cloudScreenshots ?? []).map((item) => item.id));
+    const merged = new Set<string>(cloudIds);
+    for (const shot of savedScreenshots) {
+      if (cloudScreenshots !== null && shot.synced && !cloudIds.has(shot.id)) {
+        continue;
+      }
+      merged.add(shot.id);
+    }
+    return merged.size;
+  }, [savedScreenshots, cloudScreenshots]);
+
+  const hasUnsyncedSavedShots = useMemo(
+    () =>
+      isCloudConfigured && savedScreenshots.some((shot) => !shot.synced),
+    [isCloudConfigured, savedScreenshots]
+  );
+
+  const screenshotsButtonLabel =
+    effectiveSavedCount > 0 && screenshots.length > 0
+      ? `Скриншоты (${effectiveSavedCount}+${screenshots.length})`
+      : screenshots.length > 0
+        ? `Скриншоты (${screenshots.length})`
+        : effectiveSavedCount > 0
+          ? `Скриншоты (${effectiveSavedCount})`
+          : 'Скриншоты';
+
+  const viewerItems: ViewerScreenshotItem[] = useMemo(() => {
+    if (!viewerState) return [];
+    if (viewerState.mode === 'saved') {
+      return savedScreenshots.map((shot) => ({
+        id: shot.id,
+        previewUrl: shot.previewUrl,
+        fileName: shot.fileName,
+        createdAt: shot.createdAt,
+      }));
+    }
+    return screenshots.map((shot) => ({
+      id: shot.id,
+      previewUrl: shot.previewUrl,
+      fileName: shot.file.name,
+    }));
+  }, [viewerState, savedScreenshots, screenshots]);
 
   const counterBadgeClasses = isOverLimit
     ? 'bg-[#FF9500]/15 text-[#9C5700] dark:bg-[#FF9F0A]/20 dark:text-[#FFD60A]'
@@ -330,8 +700,12 @@ export const BankCard = memo(function BankCard({
               : 'bg-[#767680]/[0.1] text-[#1C1C1E] hover:bg-[#767680]/[0.16] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:hover:bg-[#3A3A3C]'
           }`}
         >
-          <ImagePlus className="h-3.5 w-3.5" />
-          <span>Скриншоты{screenshots.length > 0 ? ` (${screenshots.length})` : ''}</span>
+          {effectiveSavedCount > 0 ? (
+            <Images className="h-3.5 w-3.5" />
+          ) : (
+            <ImagePlus className="h-3.5 w-3.5" />
+          )}
+          <span>{screenshotsButtonLabel}</span>
         </button>
 
         <button
@@ -344,9 +718,9 @@ export const BankCard = memo(function BankCard({
         </button>
       </div>
 
-      {/* Зона загрузки скриншотов */}
+      {/* Зона загрузки и просмотра скриншотов */}
       {uploadOpen && (
-        <div className="mt-3 rounded-[12px] border border-dashed border-black/15 bg-[#F2F2F7]/80 p-3 dark:border-white/15 dark:bg-[#2C2C2E]/50">
+        <div className="mt-3 space-y-3 rounded-[12px] border border-dashed border-black/15 bg-[#F2F2F7]/80 p-3 dark:border-white/15 dark:bg-[#2C2C2E]/50">
           <input
             ref={fileInputRef}
             type="file"
@@ -361,13 +735,115 @@ export const BankCard = memo(function BankCard({
             }}
           />
 
+          {(savedScreenshots.length > 0 ||
+            isLoadingCloudShots ||
+            Boolean(cloudShotsError)) && (
+            <div className="border-b border-black/[0.07] pb-3 dark:border-white/[0.08]">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#1C1C1E] dark:text-[#F5F5F7]">
+                  Распознанные скриншоты ({effectiveSavedCount || savedScreenshots.length})
+                </span>
+                {effectiveSavedCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleClearSavedScreenshots();
+                    }}
+                    className="text-[11px] font-medium text-[#8E8E93] transition hover:text-[#FF3B30] dark:hover:text-[#FF453A]"
+                  >
+                    Удалить все
+                  </button>
+                )}
+              </div>
+
+              {savedScreenshots.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {savedScreenshots.map((shot, idx) => (
+                    <div
+                      key={shot.id}
+                      className="group relative h-24 w-14 overflow-hidden rounded-[10px] bg-white ring-1 ring-black/10 transition hover:ring-[#007AFF] dark:bg-[#1C1C1E] dark:ring-white/15 dark:hover:ring-[#0A84FF]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setViewerState({ mode: 'saved', index: idx })
+                        }
+                        className="block h-full w-full cursor-zoom-in"
+                        title="Открыть для просмотра и сверки"
+                        aria-label={`Открыть скриншот ${idx + 1}`}
+                      >
+                        <img
+                          src={shot.previewUrl}
+                          alt={shot.fileName}
+                          className="h-full w-full object-cover object-top"
+                        />
+                      </button>
+                      <span className="pointer-events-none absolute bottom-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/60 text-white">
+                        <ZoomIn className="h-2.5 w-2.5" />
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void handleDeleteSavedScreenshot(shot.id);
+                        }}
+                        className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/70 text-white transition hover:bg-[#FF3B30]"
+                        title="Удалить скриншот"
+                        aria-label="Удалить скриншот"
+                      >
+                        <X className="h-2.5 w-2.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {isLoadingCloudShots && (
+                <div className="mt-2 flex items-center gap-1.5 text-[11px] text-[#6C6C70] dark:text-[#AEAEB2]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#007AFF] dark:text-[#0A84FF]" />
+                  <span>Загружаем скриншоты из облака...</span>
+                </div>
+              )}
+
+              {cloudShotsError && (
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-[#FF3B30]/10 px-2.5 py-1.5 text-[11px] text-[#C8231A] dark:bg-[#FF453A]/16 dark:text-[#FF6961]">
+                  <span>{cloudShotsError}</span>
+                  <button
+                    type="button"
+                    onClick={() => setCloudRetryTick((t) => t + 1)}
+                    className="font-semibold underline hover:opacity-80"
+                  >
+                    Повторить
+                  </button>
+                </div>
+              )}
+
+              {savedScreenshots.length > 0 && (
+                <p className="mt-1.5 text-[11px] text-[#8E8E93]">
+                  {isCloudConfigured
+                    ? hasUnsyncedSavedShots
+                      ? 'Нажмите для просмотра и сверки · ожидают отправки в облако'
+                      : 'Нажмите для просмотра и сверки · синхронизируются между устройствами'
+                    : 'Нажмите для просмотра и сверки · хранятся на этом устройстве'}
+                </p>
+              )}
+            </div>
+          )}
+
           <div
             onClick={() => fileInputRef.current?.click()}
-            className="flex cursor-pointer flex-col items-center justify-center rounded-[10px] px-2 py-2.5 text-center transition hover:bg-white/75 dark:hover:bg-white/[0.05]"
+            className={`flex cursor-pointer flex-col items-center justify-center rounded-[10px] px-2 text-center transition hover:bg-white/75 dark:hover:bg-white/[0.05] ${
+              effectiveSavedCount > 0 ? 'py-2' : 'py-2.5'
+            }`}
           >
-            <Upload className="mb-1 h-5 w-5 text-[#007AFF] dark:text-[#0A84FF]" />
+            <Upload
+              className={`mb-1 text-[#007AFF] dark:text-[#0A84FF] ${
+                effectiveSavedCount > 0 ? 'h-4 w-4' : 'h-5 w-5'
+              }`}
+            />
             <p className="text-xs font-medium text-[#1C1C1E] dark:text-[#F5F5F7]">
-              Перетащите 1–5 скриншотов или нажмите для выбора
+              {effectiveSavedCount > 0
+                ? 'Добавить ещё скриншоты (1–5 шт.)'
+                : 'Перетащите 1–5 скриншотов или нажмите для выбора'}
             </p>
             <p className="mt-0.5 text-[11px] text-[#8E8E93]">
               Отправятся одним запросом в Gemini, дубли удалятся автоматически
@@ -380,18 +856,28 @@ export const BankCard = memo(function BankCard({
           </div>
 
           {screenshots.length > 0 && (
-            <div className="mt-2.5 space-y-2.5">
+            <div className="space-y-2.5">
               <div className="flex flex-wrap gap-2">
-                {screenshots.map((shot) => (
+                {screenshots.map((shot, idx) => (
                   <div
                     key={shot.id}
-                    className="group relative h-14 w-14 overflow-hidden rounded-[10px] bg-white ring-1 ring-black/10 dark:bg-[#1C1C1E] dark:ring-white/15"
+                    className="group relative h-14 w-14 overflow-hidden rounded-[10px] bg-white ring-1 ring-black/10 transition hover:ring-[#007AFF] dark:bg-[#1C1C1E] dark:ring-white/15 dark:hover:ring-[#0A84FF]"
                   >
-                    <img
-                      src={shot.previewUrl}
-                      alt={shot.file.name}
-                      className="h-full w-full object-cover"
-                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setViewerState({ mode: 'pending', index: idx })
+                      }
+                      className="block h-full w-full cursor-zoom-in"
+                      title="Открыть для просмотра"
+                      aria-label={`Открыть загружаемый скриншот ${idx + 1}`}
+                    >
+                      <img
+                        src={shot.previewUrl}
+                        alt={shot.file.name}
+                        className="h-full w-full object-cover"
+                      />
+                    </button>
                     <button
                       type="button"
                       onClick={(e) => {
@@ -664,6 +1150,24 @@ export const BankCard = memo(function BankCard({
           })
         )}
       </div>
+
+      <ScreenshotViewerModal
+        isOpen={Boolean(viewerState) && viewerItems.length > 0}
+        items={viewerItems}
+        initialIndex={viewerState?.index ?? 0}
+        bankName={bank.name}
+        categories={bank.categories}
+        canDelete
+        onDelete={(id) => {
+          if (viewerState?.mode === 'saved') {
+            void handleDeleteSavedScreenshot(id);
+          } else {
+            removeScreenshot(id);
+          }
+        }}
+        onAddCategory={() => onAddCategoryClick(bank)}
+        onClose={() => setViewerState(null)}
+      />
     </article>
   );
 });

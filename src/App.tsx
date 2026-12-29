@@ -54,6 +54,21 @@ import {
   normalizeCategoryName,
 } from './utils/overlap';
 import { autoSelectCategories } from './utils/autoSelect';
+import {
+  CloudScreenshotMeta,
+  clearAllScreenshots,
+  deleteScreenshotsForBank,
+  deleteScreenshotsForPeriod,
+  promoteNextMonthScreenshots,
+} from './utils/screenshotStorage';
+import {
+  clearAllCloudScreenshots,
+  deleteCloudScreenshotsForBank,
+  deleteCloudScreenshotsForPeriod,
+  fetchCloudScreenshotsIndex,
+  promoteCloudNextMonthScreenshots,
+  syncPendingScreenshotsWithCloud,
+} from './services/screenshotCloudSync';
 import { RecognizedCategory } from './services/gemini';
 import {
   fetchCloudBanks,
@@ -178,6 +193,10 @@ export function App() {
   }>({ open: false, bank: null, editingCategory: null, period: 'current' });
 
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [screenshotsVersion, setScreenshotsVersion] = useState(0);
+  const [cloudScreenshotIndex, setCloudScreenshotIndex] = useState<
+    CloudScreenshotMeta[] | null
+  >(null);
 
   // Refs для защиты от лишних циклов и гонок синхронизации
   const banksRef = useRef(banks);
@@ -192,6 +211,9 @@ export function App() {
   customMerchantsRef.current = customMerchants;
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
+  const isSyncingScreenshotsRef = useRef(false);
 
   const [initialSyncMeta] = useState(() => loadPendingSyncState());
   const isInitialPullDoneRef = useRef(false);
@@ -600,6 +622,49 @@ export function App() {
     };
   }, [themeMode]);
 
+  const refreshCloudScreenshots = useCallback(async () => {
+    const { supabaseUrl, supabaseAnonKey } = settingsRef.current;
+    if (!hasSupabaseConfig(supabaseUrl, supabaseAnonKey)) {
+      setCloudScreenshotIndex(null);
+      return;
+    }
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      return;
+    }
+    if (isSyncingScreenshotsRef.current) {
+      return;
+    }
+
+    isSyncingScreenshotsRef.current = true;
+    try {
+      await syncPendingScreenshotsWithCloud(supabaseUrl, supabaseAnonKey);
+      const list = await fetchCloudScreenshotsIndex(
+        supabaseUrl,
+        supabaseAnonKey
+      );
+      setCloudScreenshotIndex(list);
+    } catch {
+      // Тихий перехват, чтобы не нарушать основную синхронизацию категорий
+    } finally {
+      isSyncingScreenshotsRef.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hasSupabaseConfig(settings.supabaseUrl, settings.supabaseAnonKey)) {
+      setCloudScreenshotIndex(null);
+      return;
+    }
+    if (activeTab === 'selection') {
+      void refreshCloudScreenshots();
+    }
+  }, [
+    activeTab,
+    settings.supabaseUrl,
+    settings.supabaseAnonKey,
+    refreshCloudScreenshots,
+  ]);
+
   const handleQuickToggleTheme = () => {
     setThemeMode(resolvedTheme === 'dark' ? 'light' : 'dark');
   };
@@ -803,6 +868,9 @@ export function App() {
       } else if (!isPushingRef.current) {
         void pullFromCloud(false);
       }
+      if (activeTabRef.current === 'selection') {
+        void refreshCloudScreenshots();
+      }
     };
 
     const handleVisibilityChange = () => {
@@ -825,6 +893,9 @@ export function App() {
         void pushToCloud();
       } else {
         void pullFromCloud(false);
+      }
+      if (activeTabRef.current === 'selection') {
+        void refreshCloudScreenshots();
       }
     };
 
@@ -875,12 +946,20 @@ export function App() {
         window.clearTimeout(debounceTimerRef.current);
       }
     };
-  }, [applySyncedStateFromExternal, pullFromCloud, pushToCloud]);
+  }, [
+    applySyncedStateFromExternal,
+    pullFromCloud,
+    pushToCloud,
+    refreshCloudScreenshots,
+  ]);
 
   const handleSyncBadgeClick = () => {
     if (!hasSupabaseConfig(settings.supabaseUrl, settings.supabaseAnonKey)) {
       setSettingsOpen(true);
       return;
+    }
+    if (activeTab === 'selection') {
+      void refreshCloudScreenshots();
     }
     if (isPushingRef.current) return;
     if (debounceTimerRef.current !== null) {
@@ -932,6 +1011,22 @@ export function App() {
       ),
     [selectionBanks]
   );
+
+  const cloudScreenshotsByBank = useMemo<Record<
+    string,
+    CloudScreenshotMeta[]
+  > | null>(() => {
+    if (cloudScreenshotIndex === null) return null;
+    const map: Record<string, CloudScreenshotMeta[]> = {};
+    for (const meta of cloudScreenshotIndex) {
+      if (meta.period !== selectionPeriod) continue;
+      if (!map[meta.bankId]) {
+        map[meta.bankId] = [];
+      }
+      map[meta.bankId].push(meta);
+    }
+    return map;
+  }, [cloudScreenshotIndex, selectionPeriod]);
 
   const activePeriod: PeriodMode =
     activeTab === 'selection' ? selectionPeriod : cheatsheetPeriod;
@@ -1046,6 +1141,21 @@ export function App() {
       );
     }
 
+    const deletedBankId = bankToDelete.id;
+    const { supabaseUrl, supabaseAnonKey } = settingsRef.current;
+    void Promise.allSettled([
+      deleteScreenshotsForBank(deletedBankId),
+      hasSupabaseConfig(supabaseUrl, supabaseAnonKey)
+        ? deleteCloudScreenshotsForBank(
+            supabaseUrl,
+            supabaseAnonKey,
+            deletedBankId
+          )
+        : Promise.resolve(),
+    ]).finally(() => {
+      setScreenshotsVersion((v) => v + 1);
+      void refreshCloudScreenshots();
+    });
     notify(`Банк «${bankToDelete.name}» удалён`, 'info');
     setBankToDelete(null);
   };
@@ -1341,6 +1451,20 @@ export function App() {
         'info'
       );
     }
+    const { supabaseUrl, supabaseAnonKey } = settingsRef.current;
+    void Promise.allSettled([
+      deleteScreenshotsForPeriod(activePeriod),
+      hasSupabaseConfig(supabaseUrl, supabaseAnonKey)
+        ? deleteCloudScreenshotsForPeriod(
+            supabaseUrl,
+            supabaseAnonKey,
+            activePeriod
+          )
+        : Promise.resolve(),
+    ]).finally(() => {
+      setScreenshotsVersion((v) => v + 1);
+      void refreshCloudScreenshots();
+    });
     setClearMonthOpen(false);
   };
 
@@ -1356,6 +1480,16 @@ export function App() {
     setNextMonthPinnedIds([]);
     setSelectionPeriod('current');
     setCheatsheetPeriod('current');
+    const { supabaseUrl, supabaseAnonKey } = settingsRef.current;
+    void Promise.allSettled([
+      promoteNextMonthScreenshots(),
+      hasSupabaseConfig(supabaseUrl, supabaseAnonKey)
+        ? promoteCloudNextMonthScreenshots(supabaseUrl, supabaseAnonKey)
+        : Promise.resolve(),
+    ]).finally(() => {
+      setScreenshotsVersion((v) => v + 1);
+      void refreshCloudScreenshots();
+    });
     setPromoteNextMonthOpen(false);
     notify(
       'Категории следующего месяца перенесены в «Текущий месяц»',
@@ -1368,6 +1502,16 @@ export function App() {
     setPinnedCategoryIds([]);
     setNextMonthCategoriesByBank({});
     setNextMonthPinnedIds([]);
+    const { supabaseUrl, supabaseAnonKey } = settingsRef.current;
+    void Promise.allSettled([
+      clearAllScreenshots(),
+      hasSupabaseConfig(supabaseUrl, supabaseAnonKey)
+        ? clearAllCloudScreenshots(supabaseUrl, supabaseAnonKey)
+        : Promise.resolve(),
+    ]).finally(() => {
+      setScreenshotsVersion((v) => v + 1);
+      void refreshCloudScreenshots();
+    });
     setResetBanksOpen(false);
     notify('Справочник банков восстановлен по умолчанию', 'info');
   };
@@ -1402,6 +1546,13 @@ export function App() {
               period={selectionPeriod}
               onPeriodChange={setSelectionPeriod}
               nextMonthCategoriesCount={nextMonthCategoriesCount}
+              screenshotsVersion={screenshotsVersion}
+              supabaseUrl={settings.supabaseUrl}
+              supabaseAnonKey={settings.supabaseAnonKey}
+              cloudScreenshotsByBank={cloudScreenshotsByBank}
+              onScreenshotsMutated={() => {
+                void refreshCloudScreenshots();
+              }}
               apiKey={settings.geminiApiKey}
               model={settings.geminiModel}
               onToggleCategory={handleToggleCategory}

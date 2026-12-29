@@ -11,6 +11,7 @@ import {
 import { Bank, CategoryItem, OWNERS, Owner, PeriodMode } from '../types';
 import { RecognizedCategory } from '../services/gemini';
 import { loadSelectionOwners, saveSelectionOwners } from '../utils/storage';
+import { CloudScreenshotMeta } from '../utils/screenshotStorage';
 import {
   OverlapInfo,
   formatBanksCountRu,
@@ -23,6 +24,11 @@ interface SelectionTabProps {
   period: PeriodMode;
   onPeriodChange: (period: PeriodMode) => void;
   nextMonthCategoriesCount: number;
+  screenshotsVersion: number;
+  supabaseUrl: string;
+  supabaseAnonKey: string;
+  cloudScreenshotsByBank: Record<string, CloudScreenshotMeta[]> | null;
+  onScreenshotsMutated: () => void;
   apiKey: string;
   model: string;
   onToggleCategory: (bankId: string, categoryId: string) => void;
@@ -50,6 +56,11 @@ export function SelectionTab({
   period,
   onPeriodChange,
   nextMonthCategoriesCount,
+  screenshotsVersion,
+  supabaseUrl,
+  supabaseAnonKey,
+  cloudScreenshotsByBank,
+  onScreenshotsMutated,
   apiKey,
   model,
   onToggleCategory,
@@ -377,6 +388,15 @@ export function SelectionTab({
                     bank={bank}
                     overlapByCategoryId={overlapByCategoryId}
                     period={period}
+                    screenshotsVersion={screenshotsVersion}
+                    supabaseUrl={supabaseUrl}
+                    supabaseAnonKey={supabaseAnonKey}
+                    cloudScreenshots={
+                      cloudScreenshotsByBank
+                        ? (cloudScreenshotsByBank[bank.id] ?? [])
+                        : null
+                    }
+                    onScreenshotsMutated={onScreenshotsMutated}
                     apiKey={apiKey}
                     model={model}
                     onToggleCategory={onToggleCategory}
