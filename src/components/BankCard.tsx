@@ -1,4 +1,4 @@
-import { DragEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DragEvent, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -90,6 +90,104 @@ interface SavedScreenshotView {
 }
 
 const MAX_SCREENSHOTS = 5;
+
+interface CategoryNameWithTagProps {
+  rawName: string;
+  tag: CategoryItem['tag'];
+  selected: boolean;
+  isCovered: boolean;
+}
+
+const CategoryNameWithTag = memo(function CategoryNameWithTag({
+  rawName,
+  tag,
+  selected,
+  isCovered,
+}: CategoryNameWithTagProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const nameRef = useRef<HTMLSpanElement | null>(null);
+  const badgeRef = useRef<HTMLSpanElement | null>(null);
+  const fullBadgeWidthRef = useRef<number | null>(null);
+  const [compactTag, setCompactTag] = useState(false);
+
+  useLayoutEffect(() => {
+    fullBadgeWidthRef.current = null;
+    setCompactTag(false);
+  }, [tag]);
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    const nameEl = nameRef.current;
+    const badgeEl = badgeRef.current;
+    if (!container || !nameEl || !badgeEl) return;
+
+    const measure = () => {
+      if (!compactTag) {
+        fullBadgeWidthRef.current = Math.ceil(
+          badgeEl.getBoundingClientRect().width
+        );
+      }
+      const fullBadgeWidth = fullBadgeWidthRef.current;
+      if (fullBadgeWidth === null) return;
+
+      const containerWidth = container.clientWidth;
+      if (containerWidth <= 0) return;
+
+      const style = window.getComputedStyle(container);
+      const gap = Number.parseFloat(style.columnGap) || 6;
+      const nameNaturalWidth = nameEl.scrollWidth;
+      const needsCompact =
+        nameNaturalWidth + gap + fullBadgeWidth > containerWidth;
+
+      setCompactTag((prev) => (prev === needsCompact ? prev : needsCompact));
+    };
+
+    measure();
+
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [rawName, tag, compactTag]);
+
+  const nameClasses = selected
+    ? 'text-[#144D22] dark:text-[#D1FAE5]'
+    : isCovered
+      ? 'text-[#8E8E93]'
+      : 'text-[#1C1C1E] dark:text-[#F5F5F7]';
+
+  const badgeClasses = selected
+    ? 'bg-[#34C759]/16 text-[#248A3D] dark:bg-[#30D158]/20 dark:text-[#6EE79D]'
+    : isCovered
+      ? 'bg-black/[0.04] text-[#8E8E93] dark:bg-white/[0.06]'
+      : 'bg-black/[0.05] text-[#6C6C70] dark:bg-white/[0.09] dark:text-[#AEAEB2]';
+
+  return (
+    <div
+      ref={containerRef}
+      className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5"
+    >
+      <span
+        ref={nameRef}
+        title={rawName}
+        className={`min-w-0 truncate text-sm font-medium leading-snug ${nameClasses}`}
+      >
+        {rawName}
+      </span>
+      <span
+        ref={badgeRef}
+        title={tag}
+        aria-label={tag}
+        className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-md py-0.5 text-[11px] font-medium ${
+          compactTag ? 'px-1' : 'gap-0.5 px-1.5'
+        } ${badgeClasses}`}
+      >
+        <span aria-hidden="true">{TAG_EMOJI[tag]}</span>
+        {!compactTag && <span>{tag}</span>}
+      </span>
+    </div>
+  );
+});
 
 export const BankCard = memo(function BankCard({
   bank,
@@ -1019,32 +1117,12 @@ export const BankCard = memo(function BankCard({
                       {category.selected && <Check className="h-3 w-3 stroke-[3]" />}
                     </span>
 
-                    <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5">
-                      <span
-                        title={category.rawName}
-                        className={`min-w-0 truncate text-sm font-medium leading-snug ${
-                          category.selected
-                            ? 'text-[#144D22] dark:text-[#D1FAE5]'
-                            : isCovered
-                              ? 'text-[#8E8E93]'
-                              : 'text-[#1C1C1E] dark:text-[#F5F5F7]'
-                        }`}
-                      >
-                        {category.rawName}
-                      </span>
-                      <span
-                        className={`inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
-                          category.selected
-                            ? 'bg-[#34C759]/16 text-[#248A3D] dark:bg-[#30D158]/20 dark:text-[#6EE79D]'
-                            : isCovered
-                              ? 'bg-black/[0.04] text-[#8E8E93] dark:bg-white/[0.06]'
-                              : 'bg-black/[0.05] text-[#6C6C70] dark:bg-white/[0.09] dark:text-[#AEAEB2]'
-                        }`}
-                      >
-                        <span>{TAG_EMOJI[category.tag]}</span>
-                        <span>{category.tag}</span>
-                      </span>
-                    </div>
+                    <CategoryNameWithTag
+                      rawName={category.rawName}
+                      tag={category.tag}
+                      selected={category.selected}
+                      isCovered={isCovered}
+                    />
                   </div>
 
                   {/* Процент и кнопки редактирования/удаления */}
